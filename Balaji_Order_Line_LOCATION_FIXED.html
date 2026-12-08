@@ -1,0 +1,2244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Balaji Order Line — Cloud Sales & Inventory System</title>
+
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- PDF.js for parsing vendor invoice bills -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<!-- jsPDF & AutoTable for exporting Sales Reports -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+<style>
+  :root {
+    --cream: #FFF9EF;
+    --paper: #FFFFFF;
+    --ink: #2C1C14;
+    --ink-soft: #6E5C50;
+    --maroon: #9E201A;
+    --maroon-dark: #751612;
+    --gold: #E59C1A;
+    --gold-soft: #FDF1D7;
+    --line: #E8DDCB;
+    --green: #2E7D32;
+    --green-soft: #E8F5E9;
+    --red-soft: #FFEBEE;
+    --blue: #1976D2;
+    --blue-soft: #E3F2FD;
+    --shadow: 0 4px 14px rgba(44, 28, 20, 0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--cream);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #app {
+    max-width: 540px;
+    margin: 0 auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--cream);
+    position: relative;
+  }
+
+  header.top {
+    padding: 16px 20px 12px;
+    background: var(--maroon);
+    color: #fff;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+  header.top .brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header.top .brand h1 {
+    font-size: 19px;
+    margin: 0;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  header.top .sub {
+    margin-top: 3px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.88);
+    line-height: 1.3;
+  }
+  header.top .back {
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 0;
+    margin-bottom: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  main {
+    flex: 1;
+    padding: 16px 16px 120px;
+  }
+  .stat-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stat-card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: transform 0.1s ease;
+  }
+  .stat-card:active { transform: scale(0.98); }
+  .stat-card .label {
+    font-size: 11px;
+    color: var(--ink-soft);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .stat-card .val {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--maroon);
+    margin-top: 2px;
+  }
+  .stat-card .subval {
+    font-size: 11.5px;
+    color: var(--ink-soft);
+    margin-top: 1px;
+  }
+
+  .picker-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .picker-card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    box-shadow: var(--shadow);
+    transition: transform 0.1s ease, border-color 0.1s ease;
+  }
+  .picker-card:active {
+    transform: scale(0.98);
+    border-color: var(--gold);
+  }
+  .picker-card .icon {
+    font-size: 26px;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--cream);
+    border-radius: 10px;
+    flex-shrink: 0;
+  }
+  .picker-card h2 {
+    margin: 0 0 3px;
+    font-size: 15.5px;
+    font-weight: 800;
+  }
+  .picker-card p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--ink-soft);
+    line-height: 1.4;
+  }
+
+  label.field-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    margin: 16px 0 6px;
+  }
+  label.field-label.first { margin-top: 2px; }
+  
+  input[type=text], input[type=number], input[type=date], textarea, select {
+    width: 100%;
+    padding: 11px 13px;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    font-size: 14px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.02);
+  }
+  input:focus, textarea:focus, select:focus {
+    outline: 2px solid var(--maroon);
+    outline-offset: 0px;
+    border-color: var(--maroon);
+  }
+  textarea { resize: vertical; min-height: 60px; }
+
+  .name-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .name-btn {
+    flex: 1;
+    min-width: 100px;
+    padding: 10px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 13.5px;
+    cursor: pointer;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    text-align: center;
+  }
+  .name-btn.active {
+    border-color: var(--maroon);
+    background: var(--maroon);
+    color: #fff;
+  }
+
+  .loc-box {
+    border: 1.5px dashed var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    background: var(--paper);
+  }
+  .loc-box.captured {
+    border-style: solid;
+    border-color: var(--green);
+    background: var(--green-soft);
+  }
+  .loc-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 11px;
+    border-radius: 9px;
+    border: none;
+    background: var(--maroon);
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .loc-btn:disabled { opacity: 0.6; }
+  .loc-ok {
+    font-size: 12.5px;
+    color: var(--green);
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .loc-ok a { color: var(--maroon-dark); text-decoration: underline; font-weight: 700; }
+  .loc-err { font-size: 12px; color: var(--maroon); margin-top: 6px; }
+  .loc-manual-label { font-size: 12px; color: var(--ink-soft); margin: 8px 0 5px; }
+
+  .stock-hint { font-size: 12px; color: var(--ink-soft); margin-top: 6px; line-height: 1.3; }
+  .stock-hint.low { color: var(--maroon); font-weight: 700; }
+
+  .item-add-form {
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    background: var(--paper);
+    margin-top: 8px;
+  }
+  .item-add-form .row1 { display: flex; flex-direction: column; gap: 8px; }
+  .add-item-btn {
+    margin-top: 10px;
+    width: 100%;
+    padding: 11px;
+    border-radius: 8px;
+    border: 1.5px solid var(--maroon);
+    background: #fff;
+    color: var(--maroon);
+    font-weight: 800;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .items-list { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .item-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 11px 12px;
+    box-shadow: var(--shadow);
+  }
+  .item-chip .name { font-size: 13.5px; font-weight: 700; }
+  .item-chip .meta { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+  .item-chip .price { font-size: 13px; font-weight: 800; color: var(--maroon); margin-top: 2px; }
+  .item-chip button { background: none; border: none; color: var(--maroon); font-size: 18px; cursor: pointer; padding: 2px 8px; }
+  .empty-items { font-size: 13px; color: var(--ink-soft); padding: 12px 2px; }
+
+  .qty-stepper { display: flex; align-items: center; border: 1.5px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .qty-stepper button { background: var(--gold-soft); border: none; width: 34px; height: 38px; font-size: 18px; font-weight: 800; color: var(--maroon-dark); cursor: pointer; }
+  .qty-stepper input { border: none; width: 100%; text-align: center; padding: 0; font-weight: 700; font-size: 14.5px; }
+  .unit-3 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .photo-row { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .photo-btn { flex: 1; min-width: 120px; padding: 10px; border-radius: 9px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); font-weight: 700; font-size: 13px; cursor: pointer; text-align: center; }
+  .photo-thumbs { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .photo-thumb { position: relative; width: 64px; height: 64px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); cursor: pointer; }
+  .photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo-thumb button { position: absolute; top: 2px; right: 2px; background: var(--maroon); color: #fff; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 11px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+  .submit-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    max-width: 540px;
+    margin: 0 auto;
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+    padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+    z-index: 30;
+    display: flex;
+    gap: 8px;
+  }
+  .submit-btn {
+    flex: 2;
+    padding: 14px;
+    border-radius: 11px;
+    border: none;
+    background: var(--maroon);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+  .clear-draft-btn {
+    flex: 1;
+    padding: 14px;
+    border-radius: 11px;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--ink-soft);
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .submit-btn:active { background: var(--maroon-dark); }
+  .submit-btn:disabled { background: #C9B9AE; cursor: not-allowed; }
+  .submit-note { font-size: 11.5px; color: var(--ink-soft); text-align: center; margin-top: 6px; }
+
+  .confirm { text-align: center; padding-top: 24px; }
+  .confirm .tick { font-size: 52px; margin-bottom: 8px; }
+  .confirm h2 { margin: 8px 0 6px; font-size: 19px; font-weight: 800; }
+  .confirm p { color: var(--ink-soft); font-size: 13.5px; margin: 0 0 20px; }
+  .confirm button { padding: 12px 24px; border-radius: 10px; border: none; background: var(--maroon); color: #fff; font-weight: 800; font-size: 14px; cursor: pointer; }
+
+  .filter-row { display: flex; gap: 8px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 4px; }
+  .filter-chip { flex: 1; min-width: 70px; padding: 8px; border-radius: 20px; border: 1.5px solid var(--line); background: var(--paper); font-size: 12px; font-weight: 700; color: var(--ink-soft); cursor: pointer; text-align: center; white-space: nowrap; }
+  .filter-chip.active { background: var(--maroon); color: #fff; border-color: var(--maroon); }
+  
+  .search-box { margin-bottom: 12px; }
+  .product-results { border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+  .product-result { width:100%; display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 11px; border:0; border-bottom:1px solid var(--line); background:#fff; color:var(--ink); text-align:left; cursor:pointer; font-size:12.5px; }
+  .product-result:last-child { border-bottom:0; }
+  .product-result.selected { background:var(--gold-soft); font-weight:800; }
+  .product-result small { color:var(--ink-soft); white-space:nowrap; }
+  .catalog-form { background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; box-shadow:var(--shadow); }
+  .catalog-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .catalog-grid .full { grid-column:1/-1; }
+  .catalog-actions { display:flex; gap:8px; margin-top:10px; }
+  .catalog-actions button { flex:1; padding:10px; border-radius:9px; font-weight:800; cursor:pointer; border:1px solid var(--line); background:#fff; }
+  .catalog-actions .primary { background:var(--maroon); color:#fff; border-color:var(--maroon); }
+  .profit-pill { font-size:11px; font-weight:800; color:var(--green); }
+
+  .order-card { background: var(--paper); border: 1px solid var(--line); border-radius: 13px; padding: 14px; margin-bottom: 12px; box-shadow: var(--shadow); }
+  .order-card .row-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .order-card .shop { font-size: 15.5px; font-weight: 800; margin: 0; }
+  .order-card .meta-line { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+  .status-pill { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 20px; white-space: nowrap; display: inline-block; }
+  .status-pill.pending { background: var(--gold-soft); color: #8A5A00; }
+  .status-pill.done { background: var(--green-soft); color: var(--green); }
+  .order-card .items { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+  .order-card .items li { font-size: 13px; display: flex; justify-content: space-between; border-bottom: 1px dashed var(--line); padding-bottom: 4px; }
+  .order-card .items li:last-child { border-bottom: none; padding-bottom: 0; }
+  .order-card .notes { font-size: 12px; color: var(--ink-soft); margin-top: 8px; font-style: italic; background: var(--cream); padding: 7px 9px; border-radius: 6px; }
+  .order-card .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .order-card .actions a, .order-card .actions button { flex: 1; min-width: 90px; text-align: center; padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; cursor: pointer; border: 1.5px solid var(--line); background: #fff; color: var(--ink); }
+  .order-card .actions .done-btn { border-color: var(--green); color: var(--green); }
+  .order-card .actions .map-link { border-color: var(--maroon); color: var(--maroon); }
+  .order-card .actions .del-btn { border-color: var(--maroon); color: var(--maroon); background: var(--red-soft); }
+  
+  .empty-state { text-align: center; padding: 40px 16px; color: var(--ink-soft); }
+  .empty-state .icon { font-size: 38px; margin-bottom: 8px; }
+  .refresh-btn { background: none; border: 1.5px solid rgba(255,255,255,0.6); border-radius: 20px; padding: 5px 12px; font-size: 11.5px; font-weight: 700; color: #fff; cursor: pointer; }
+
+  .stock-row { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); }
+  .stock-row .top-info { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .stock-row .pname { font-size: 13.5px; font-weight: 800; }
+  .stock-row .pcount { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+  .stock-adj { display: flex; align-items: center; gap: 6px; }
+  .stock-adj button { padding: 5px 9px; border-radius: 7px; border: 1.5px solid var(--line); background: var(--gold-soft); font-weight: 800; color: var(--maroon-dark); cursor: pointer; font-size: 12px; }
+
+  .import-card { border: 1.5px dashed var(--maroon); border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 16px; background: #fff; }
+  .import-card button { background: var(--maroon); color: #fff; border: none; padding: 10px 16px; border-radius: 9px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
+  .import-card p { font-size: 12px; color: var(--ink-soft); margin: 6px 0 0; }
+
+  .review-panel { background: var(--paper); border: 1.5px solid var(--gold); border-radius: 12px; padding: 14px; margin-bottom: 16px; box-shadow: var(--shadow); }
+  .review-panel h3 { margin: 0 0 8px; font-size: 14.5px; color: var(--maroon-dark); font-weight: 800; }
+  .review-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 12.5px; }
+  .review-row input { width: 65px; padding: 5px; text-align: center; }
+  .review-panel .apply-btn { margin-top: 12px; width: 100%; padding: 11px; border-radius: 9px; border: none; background: var(--green); color: #fff; font-weight: 800; cursor: pointer; font-size: 13.5px; }
+  .review-panel .cancel-btn { margin-top: 8px; width: 100%; padding: 9px; border-radius: 9px; border: 1.5px solid var(--line); background: #fff; color: var(--ink-soft); font-weight: 700; cursor: pointer; font-size: 12.5px; }
+
+  .ledger-card { background: var(--paper); border: 1px solid var(--line); border-radius: 13px; padding: 14px; margin-bottom: 12px; box-shadow: var(--shadow); }
+  .ledger-header { display: flex; justify-content: space-between; align-items: flex-start; }
+  .ledger-shop { font-size: 15.5px; font-weight: 800; margin: 0; }
+  .ledger-bal { text-align: right; }
+  .ledger-bal .amt { font-size: 16.5px; font-weight: 800; }
+  .ledger-bal .amt.due { color: var(--maroon); }
+  .ledger-bal .amt.clear { color: var(--green); }
+  .ledger-details { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .ledger-item { display: flex; justify-content: space-between; font-size: 12px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
+  .ledger-item:last-child { border-bottom: none; }
+  .ledger-item.payment { color: var(--green); }
+  .ledger-item.order { color: var(--ink); }
+
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 24px; font-size: 13px; font-weight: 600; z-index: 99; box-shadow: 0 4px 16px rgba(0,0,0,0.3); text-align: center; max-width: 90%; line-height: 1.3; }
+
+  .lightbox-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .lightbox-overlay img { max-width: 100%; max-height: 80vh; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+  .lightbox-close { position: absolute; top: 20px; right: 20px; background: #fff; color: #000; border: none; border-radius: 50%; width: 36px; height: 36px; font-size: 20px; font-weight: bold; cursor: pointer; }
+
+  .cloud-badge { display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.2); padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; color: #fff; }
+  .cloud-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ADE80; display: inline-block; }
+  .cloud-dot.connecting { background: #FACC15; }
+  .cloud-dot.error { background: #EF4444; }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, collection, doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+// Global Products Catalog
+const DEFAULT_PRODUCTS = [
+  { name: "65GM CRUNCHEM SIMPLY SALTED WAFERS", sheetsPerBox: 72, costPrice: 1084.39 },
+  { name: "140GM CRUNCHEM SIMPLY SALTED WAFERS", sheetsPerBox: 24, costPrice: 722.92 },
+  { name: "65GM CRUNCHEM MASALA MASTI WAFERS", sheetsPerBox: 72, costPrice: 1084.39 },
+  { name: "140GM CRUNCHEM MASALA MASTI WAFERS", sheetsPerBox: 24, costPrice: 722.92 },
+  { name: "32GM CRUNCHEM PIZZY MASALA WAFERS", sheetsPerBox: 120, costPrice: 903.66 },
+  { name: "32GM CRUNCHEM CREAM & ONION WAFERS", sheetsPerBox: 120, costPrice: 903.66 },
+  { name: "65GM CRUNCHEM CREAM & ONION WAFERS", sheetsPerBox: 72, costPrice: 1084.39 },
+  { name: "140GM CRUNCHEM CREAM & ONION WAFERS", sheetsPerBox: 24, costPrice: 722.92 },
+  { name: "32GM CRUNCHEM TOMATO TWIST WAFERS", sheetsPerBox: 120, costPrice: 903.66 },
+  { name: "65GM CRUNCHEM TOMATO TWIST WAFERS", sheetsPerBox: 72, costPrice: 1084.39 },
+  { name: "140GM CRUNCHEM TOMATO TWIST WAFERS", sheetsPerBox: 24, costPrice: 722.92 },
+  { name: "65GM CRUNCHEM CHAAT CHASKA WAFERS", sheetsPerBox: 72, costPrice: 1084.39 },
+  { name: "140GM CRUNCHEM CHAAT CHASKA WAFERS", sheetsPerBox: 24, costPrice: 722.92 },
+  { name: "32GM CRUNCHEM PERI PERI WAFERS", sheetsPerBox: 120, costPrice: 903.66 },
+  { name: "32GM CRUNCHEX SALTED WAFERS", sheetsPerBox: 120, costPrice: 903.66 },
+  { name: "65GM CRUNCHEX SALTED WAFERS", sheetsPerBox: 72, costPrice: 1084.39 },
+  { name: "32GM CRUNCHEX CHILI TADKA WAFERS", sheetsPerBox: 120, costPrice: 903.66 },
+  { name: "65GM CRUNCHEX CHILI TADKA WAFERS", sheetsPerBox: 72, costPrice: 1084.39 },
+  { name: "140GM CRUNCHEX CHILI TADKA WAFERS", sheetsPerBox: 24, costPrice: 722.92 },
+  { name: "32GM CRUNCHEX MIRCH MASALA WAFERS", sheetsPerBox: 120, costPrice: 903.66 },
+  { name: "32GM CRUNCHEX CHILLI LEMON WAFERS", sheetsPerBox: 120, costPrice: 903.66 },
+  { name: "32GM CRUNCHEX CHILLI TOMATO WAFERS", sheetsPerBox: 120, costPrice: 903.66 },
+  { name: "27GM BANANA MAST MARI WAFERS", sheetsPerBox: 180, costPrice: 1355.48 },
+  { name: "27GM BANANA MAST MASALA WAFERS", sheetsPerBox: 180, costPrice: 1355.48 },
+  { name: "48GM FARALI CHEVDO", sheetsPerBox: 180, costPrice: 1355.48 },
+  { name: "44GM MUNGDAL", sheetsPerBox: 144, costPrice: 1084.39 },
+  { name: "250GM MUNGDAL", sheetsPerBox: 20, costPrice: 753.05 },
+  { name: "37GM MASALA PEANUTS", sheetsPerBox: 120, costPrice: 903.65 },
+  { name: "37GM SALTED PEANUTS", sheetsPerBox: 120, costPrice: 903.65 },
+  { name: "200GM SHING BHUJIA", sheetsPerBox: 20, costPrice: 602.44 },
+  { name: "48GM TIKHA MITHA MIX", sheetsPerBox: 150, costPrice: 1129.57 },
+  { name: "230GM TIKHA MITHA MIX", sheetsPerBox: 20, costPrice: 677.74 },
+  { name: "500GM TIKHA MITHA MIX", sheetsPerBox: 10, costPrice: 677.74 },
+  { name: "230GM KHATTA MITHA MIX", sheetsPerBox: 20, costPrice: 677.74 },
+  { name: "500GM KHATTA MITHA MIX", sheetsPerBox: 10, costPrice: 677.74 },
+  { name: "230GM NAVRATAN MIX", sheetsPerBox: 20, costPrice: 677.74 },
+  { name: "48GM RATLAMI SEV", sheetsPerBox: 144, costPrice: 1084.39 },
+  { name: "200GM RATLAMI SEV", sheetsPerBox: 20, costPrice: 602.44 },
+  { name: "400GM RATLAMI SEV", sheetsPerBox: 10, costPrice: 602.44 },
+  { name: "200GM ALOO SEV", sheetsPerBox: 20, costPrice: 602.44 },
+  { name: "400GM ALOO SEV", sheetsPerBox: 10, costPrice: 602.44 },
+  { name: "42GM BHUJIA SEV", sheetsPerBox: 180, costPrice: 1355.48 },
+  { name: "200GM NUMYUMS BHUJIA SEV", sheetsPerBox: 20, costPrice: 677.74 },
+  { name: "400GM NUMYUMS BHUJIA SEV", sheetsPerBox: 10, costPrice: 640.09 },
+  { name: "400GM NUMYUMS FULWADI GATHIYA", sheetsPerBox: 10, costPrice: 602.44 },
+  { name: "48GM PAPDI GATHIYA", sheetsPerBox: 120, costPrice: 903.66 },
+  { name: "48GM PUNJABI TADKA", sheetsPerBox: 144, costPrice: 1084.39 },
+  { name: "48GM CHATAKA PATAKA FLAMIN' HOT", sheetsPerBox: 120, costPrice: 903.66 },
+  { name: "44GM WHEELOS MASALA", sheetsPerBox: 72, costPrice: 542.19 },
+  { name: "40GM AMAIZE FLAMIN' HOT NACHOS", sheetsPerBox: 120, costPrice: 903.65 },
+  { name: "40GM AMAIZE CHEESE CHILLI NACHOS", sheetsPerBox: 120, costPrice: 903.66 },
+  { name: "40GM AMAIZE SWEET CHILLI NACHOS", sheetsPerBox: 120, costPrice: 903.66 },
+  { name: "48GM MASALA SEV MURMURA", sheetsPerBox: 120, costPrice: 903.66 },
+  { name: "240GM MASALA SEV MURMURA", sheetsPerBox: 12, costPrice: 406.64 },
+  { name: "Other (type below)", sheetsPerBox: null, costPrice: null }
+];
+
+let PRODUCTS = [...DEFAULT_PRODUCTS];
+function findProduct(name) { return PRODUCTS.find(p => p.name === name); }
+function allProducts() { return PRODUCTS.filter(p => p.name !== 'Other (type below)'); }
+function extractGramage(name) {
+  const m = (name || '').match(/(\d+(?:\.\d+)?)\s*GM\b/i);
+  return m ? m[1] + 'GM' : '';
+}
+function productKey(p) { return p.name; }
+function normalizeProductText(v) {
+  return String(v || '').toUpperCase()
+    .replace(/[^A-Z0-9]+/g, ' ')
+    .replace(/\b(WAFERS?|CRUNCHEM|CRUNCHEX|BALAJI|FOODS?|INDIA)\b/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+function getProductPurchasePrice(p) {
+  if (!p) return 0;
+  const v = state.purchasePrices[p.name];
+  return v != null && v !== '' ? parseFloat(v) || 0 : (parseFloat(p.costPrice) || 0);
+}
+function getProductSellingPrice(p) {
+  if (!p) return 0;
+  const v = state.prices[p.name];
+  if (v != null && v !== '') return parseFloat(v) || 0;
+  // Existing app used costPrice as the selling fallback; preserve legacy data behavior.
+  return parseFloat(p.sellingPrice ?? p.costPrice) || 0;
+}
+
+// Application State
+let state = {
+  screen: 'home', // home | sales | confirm | owner | stock | team | analysis | purchases | payments
+  mode: 'salesperson', // salesperson | owner
+  salesperson: '', shop: '',
+  lat: null, lng: null, locError: null, locLoading: false, locText: '',
+  items: [], notes: '', photos: [],
+  draftProduct: PRODUCTS[0].name, draftCustom: '', draftUnit: 'Box', draftQty: 1, productSearch: '',
+  ownerFilter: 'all', ownerSearch: '', ownerOrders: [], ownerLoading: true, submitting: false,
+  stock: {}, stockLoading: true, stockSearch: '',
+  purchasePrices: {}, prices: {}, pricesLoading: true, catalogLoading: true,
+  productDraft: { name: '', sheetsPerBox: '', purchasePrice: '', sellingPrice: '' },
+  pdfBusy: false, pdfReview: null, pdfMeta: null, pdfExtractedLines: [],
+  team: ['Balu Patel', 'Ramesh Kumar', 'Suresh Patel'], teamLoading: true, newTeamName: '',
+  analysisLoading: true,
+  purchases: [], purchasesLoading: true,
+  payments: [], paymentsLoading: true,
+  expandedShop: null,
+  paymentModalShop: null, paymentDraftAmount: '', paymentDraftMode: 'Cash', paymentDraftNote: '',
+  activeLightboxImg: null,
+  toast: null,
+  cloudStatus: 'connecting' // connecting | connected | error
+};
+
+let app, db, auth, currentUser = null;
+// ============================================================
+// DEPLOYMENT CONFIGURATION — Firebase
+// 1) Create a Firebase Web App in your Firebase project.
+// 2) Copy its Firebase SDK config below.
+// 3) Enable Authentication > Sign-in method > Anonymous.
+// 4) Create/enable Firestore Database.
+// 5) Deploy this same Index.html to Netlify/Vercel.
+// ============================================================
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyArQAnJnlF1-pIpFFaqkZ8yLgAVzIFjZDw",
+  authDomain: "balaji-order-online-app.firebaseapp.com",
+  projectId: "balaji-order-online-app",
+  storageBucket: "balaji-order-online-app.firebasestorage.app",
+  messagingSenderId: "380613874295",
+  appId: "1:380613874295:web:be7e4c12e4c0fbe5472c72",
+  measurementId: "G-NDNFPMXEBF"
+};
+
+// Keep this stable so every salesperson/owner uses the same Firestore paths.
+const appId = 'balaji-order-line-app';
+
+function firebaseConfigReady(config) {
+  return !!config &&
+    typeof config.apiKey === 'string' && !config.apiKey.startsWith('PASTE_') &&
+    typeof config.projectId === 'string' && !config.projectId.startsWith('PASTE_') &&
+    typeof config.appId === 'string' && !config.appId.startsWith('PASTE_');
+}
+
+function cloudRequiredError() {
+  throw new Error('Cloud is not connected. Add your Firebase web configuration and enable Anonymous Authentication.');
+}
+
+// Firestore Path Helper (Rule 1)
+function getPublicCollection(collectionName) {
+  return collection(db, 'artifacts', appId, 'public', 'data', collectionName);
+}
+
+function getPublicDoc(collectionName, docId) {
+  return doc(db, 'artifacts', appId, 'public', 'data', collectionName, docId);
+}
+
+async function initCloudSync() {
+  try {
+    if (!firebaseConfigReady(FIREBASE_CONFIG)) {
+      console.warn('Firebase configuration is still using placeholders.');
+      state.cloudStatus = 'error';
+      render();
+      return;
+    }
+
+    app = initializeApp(FIREBASE_CONFIG);
+    db = getFirestore(app);
+    auth = getAuth(app);
+
+    // Production deployment uses Firebase Anonymous Authentication.
+    // No special __firebase_config / __initial_auth_token variables are required.
+    const userCred = await signInAnonymously(auth);
+    currentUser = userCred.user;
+
+    state.cloudStatus = 'connected';
+    render();
+    setupRealtimeListeners();
+  } catch (err) {
+    console.error('Firebase sync initialization error:', err);
+    db = null;
+    currentUser = null;
+    state.cloudStatus = 'error';
+    render();
+  }
+}
+
+function setupRealtimeListeners() {
+  if (!currentUser || !db) return;
+
+  // 1. Live Orders Stream
+  onSnapshot(getPublicCollection('orders'), (snapshot) => {
+    const ordersList = [];
+    snapshot.forEach((doc) => {
+      ordersList.push({ id: doc.id, ...doc.data() });
+    });
+    state.ownerOrders = ordersList;
+    state.ownerLoading = false;
+    render();
+  }, (err) => {
+    console.error("Orders snapshot error:", err);
+    state.ownerLoading = false;
+  });
+
+  // 2. Live Inventory Stock
+  onSnapshot(getPublicDoc('inventory', 'stock_doc'), (docSnap) => {
+    if (docSnap.exists()) {
+      state.stock = docSnap.data().data || {};
+    }
+    state.stockLoading = false;
+    render();
+  }, (err) => {
+    console.error("Stock snapshot error:", err);
+    state.stockLoading = false;
+  });
+
+  // 3. Live Product Catalog (user-added products persist in cloud)
+  onSnapshot(getPublicDoc('inventory', 'catalog_doc'), (docSnap) => {
+    if (docSnap.exists() && Array.isArray(docSnap.data().products)) {
+      const custom = docSnap.data().products || [];
+      PRODUCTS = [...DEFAULT_PRODUCTS.filter(p => p.name !== 'Other (type below)'), ...custom, DEFAULT_PRODUCTS[DEFAULT_PRODUCTS.length - 1]];
+    }
+    state.catalogLoading = false;
+    render();
+  }, (err) => {
+    console.error("Catalog snapshot error:", err);
+    state.catalogLoading = false;
+  });
+
+  // 4. Live Product Prices
+  onSnapshot(getPublicDoc('inventory', 'prices_doc'), (docSnap) => {
+    if (docSnap.exists()) {
+      state.prices = docSnap.data().data || {};
+    }
+    state.pricesLoading = false;
+    render();
+  }, (err) => {
+    console.error("Prices snapshot error:", err);
+    state.pricesLoading = false;
+  });
+
+  // 5. Live Purchase Prices
+  onSnapshot(getPublicDoc('inventory', 'purchase_prices_doc'), (docSnap) => {
+    if (docSnap.exists()) state.purchasePrices = docSnap.data().data || {};
+    state.pricesLoading = false;
+    render();
+  }, (err) => {
+    console.error("Purchase price snapshot error:", err);
+    state.pricesLoading = false;
+  });
+
+  // 6. Live Purchases History
+  onSnapshot(getPublicCollection('purchases'), (snapshot) => {
+    const purchaseList = [];
+    snapshot.forEach((doc) => {
+      purchaseList.push({ id: doc.id, ...doc.data() });
+    });
+    state.purchases = purchaseList;
+    state.purchasesLoading = false;
+    render();
+  }, (err) => {
+    console.error("Purchases snapshot error:", err);
+    state.purchasesLoading = false;
+  });
+
+  // 5. Live Khata Payments
+  onSnapshot(getPublicCollection('payments'), (snapshot) => {
+    const payList = [];
+    snapshot.forEach((doc) => {
+      payList.push({ id: doc.id, ...doc.data() });
+    });
+    state.payments = payList;
+    state.paymentsLoading = false;
+    render();
+  }, (err) => {
+    console.error("Payments snapshot error:", err);
+    state.paymentsLoading = false;
+  });
+
+  // 6. Live Sales Team Members
+  onSnapshot(getPublicDoc('settings', 'team_doc'), (docSnap) => {
+    if (docSnap.exists() && docSnap.data().members) {
+      state.team = docSnap.data().members;
+    } else {
+      setDoc(getPublicDoc('settings', 'team_doc'), { members: ['Balu Patel', 'Ramesh Kumar', 'Suresh Patel'] });
+    }
+    state.teamLoading = false;
+    render();
+  }, (err) => {
+    console.error("Team snapshot error:", err);
+    state.teamLoading = false;
+  });
+}
+
+function showToast(msg) {
+  state.toast = msg; render();
+  setTimeout(() => { state.toast = null; render(); }, 3000);
+}
+
+function priceForBox(product) {
+  if (!product) return 0;
+  return getProductSellingPrice(product);
+}
+
+function computeOrderValue(items) {
+  return (items || []).reduce((sum, it) => {
+    const product = findProduct(it.name);
+    if (!product || !product.sheetsPerBox) return sum;
+    const box = priceForBox(product);
+    const pricePerPiece = box / product.sheetsPerBox;
+    const pieces = it.qty * (it.unit === 'Box' ? product.sheetsPerBox : 1);
+    return sum + pieces * pricePerPiece;
+  }, 0);
+}
+
+function render() {
+  const appEl = document.getElementById('app');
+  if (!appEl) return;
+
+  let content = '';
+  if (state.screen === 'home') content = renderHome();
+  else if (state.screen === 'sales') content = renderSales();
+  else if (state.screen === 'confirm') content = renderConfirm();
+  else if (state.screen === 'owner') content = renderOwner();
+  else if (state.screen === 'stock') content = renderStock();
+  else if (state.screen === 'team') content = renderTeam();
+  else if (state.screen === 'analysis') content = renderAnalysis();
+  else if (state.screen === 'purchases') content = renderPurchases();
+  else if (state.screen === 'payments') content = renderPayments();
+
+  appEl.innerHTML = content;
+
+  if (state.activeLightboxImg) {
+    appEl.innerHTML += `
+      <div class="lightbox-overlay" data-action="close-lightbox">
+        <button class="lightbox-close" data-action="close-lightbox">✕</button>
+        <img src="${state.activeLightboxImg}" alt="Enlarged proof view">
+      </div>`;
+  }
+
+  if (state.toast) appEl.innerHTML += `<div class="toast">${escapeHtml(state.toast)}</div>`;
+  attachHandlers();
+  if (state.screen === 'analysis') setTimeout(initAnalysisCharts, 0);
+}
+
+function renderCloudPill() {
+  const statusMap = {
+    connected: { label: 'Cloud Live Sync', dot: '' },
+    connecting: { label: 'Connecting Cloud...', dot: 'connecting' },
+    error: { label: firebaseConfigReady(FIREBASE_CONFIG) ? 'Cloud Connection Error' : 'Firebase Setup Required', dot: 'error' }
+  };
+  const current = statusMap[state.cloudStatus] || statusMap.error;
+  return `
+    <div class="cloud-badge">
+      <span class="cloud-dot ${current.dot}"></span>
+      <span>${current.label}</span>
+    </div>
+  `;
+}
+
+function renderHome() {
+  const pendingCount = state.ownerOrders.filter(o => o.status === 'pending').length;
+  const totalOrdersVal = state.ownerOrders.reduce((s, o) => s + (o.orderValue || computeOrderValue(o.items) || 0), 0);
+  const totalPaidVal = state.payments.reduce((s, p) => s + (parseFloat(p.amount) || 0), 0);
+  const dueVal = Math.max(0, totalOrdersVal - totalPaidVal);
+
+  return `
+    <header class="top">
+      <div class="brand">
+        <h1>Balaji Order Line</h1>
+        ${renderCloudPill()}
+      </div>
+      <div class="sub">Cloud order collection, real-time stock control & khata ledger</div>
+    </header>
+    <main>
+      ${!firebaseConfigReady(FIREBASE_CONFIG) ? `<div style="background:var(--red-soft);border:1px solid #ef9a9a;color:var(--maroon-dark);padding:12px;border-radius:12px;margin-bottom:14px;font-size:12.5px;line-height:1.45;"><b>Firebase setup required:</b> Open this file, paste your Firebase Web App configuration into <b>FIREBASE_CONFIG</b>, enable Anonymous Authentication + Firestore, then redeploy.</div>` : ''}
+      <div class="stat-row">
+        <div class="stat-card" data-action="go-owner">
+          <div class="label">Pending Live Orders</div>
+          <div class="val">${pendingCount}</div>
+          <div class="subval">Click to process delivery</div>
+        </div>
+        <div class="stat-card" data-action="go-payments">
+          <div class="label">Total Credit Due</div>
+          <div class="val">₹${Math.round(dueVal).toLocaleString('en-IN')}</div>
+          <div class="subval">Click for Shop Ledgers</div>
+        </div>
+      </div>
+
+      <div class="picker-grid">
+        <div class="picker-card" data-action="go-sales" style="border-left: 4px solid var(--maroon);">
+          <div class="icon">📋</div>
+          <div>
+            <h2>Salesperson Order Desk</h2>
+            <p>Field order taking — auto GPS, photos, real-time inventory checks & instant cloud submit.</p>
+          </div>
+        </div>
+        <div class="picker-card" data-action="go-owner" style="border-left: 4px solid var(--gold);">
+          <div class="icon">💰</div>
+          <div>
+            <h2>Owner Dashboard & Live Feed</h2>
+            <p>Real-time order notifications, mark delivered & export daily PDF sales reports.</p>
+          </div>
+        </div>
+        <div class="picker-card" data-action="go-payments">
+          <div class="icon">💵</div>
+          <div>
+            <h2>Khata & Payment Ledger</h2>
+            <p>Shop-wise bill totals, collected cash/UPI, pending balance & WhatsApp reminders.</p>
+          </div>
+        </div>
+        <div class="picker-card" data-action="go-purchases">
+          <div class="icon">🧾</div>
+          <div>
+            <h2>Stock Inward & Bills</h2>
+            <p>Upload vendor PDF invoice bills to auto-parse and add stock to central cloud.</p>
+          </div>
+        </div>
+        <div class="picker-card" data-action="go-stock">
+          <div class="icon">📊</div>
+          <div>
+            <h2>Live Stock & Pricing</h2>
+            <p>Box inventory, loose packets, total available pieces & selling prices.</p>
+          </div>
+        </div>
+        <div class="picker-card" data-action="go-analysis">
+          <div class="icon">📈</div>
+          <div>
+            <h2>Sales Analytics & Insights</h2>
+            <p>Top moving items, volume sold breakdown, stock-out warnings.</p>
+          </div>
+        </div>
+        <div class="picker-card" data-action="go-team">
+          <div class="icon">👥</div>
+          <div>
+            <h2>Sales Team</h2>
+            <p>Manage active field sales representatives.</p>
+          </div>
+        </div>
+      </div>
+    </main>
+  `;
+}
+
+function renderSales() {
+  const locBlock = `
+    ${state.lat != null
+      ? `<div class="loc-box captured">
+           <div class="loc-ok">
+             <span>📍 GPS Captured (${state.lat.toFixed(4)}, ${state.lng.toFixed(4)})</span>
+             <a href="https://www.google.com/maps?q=${state.lat},${state.lng}" target="_blank" rel="noopener">Map View</a>
+           </div>
+         </div>`
+      : `<div class="loc-box">
+          <button class="loc-btn" data-action="get-location" ${state.locLoading ? 'disabled' : ''}>
+            ${state.locLoading ? 'Capturing GPS Location…' : '📍 Auto-Capture Shop Location'}
+          </button>
+          ${state.locError ? `<div class="loc-err">${state.locError}</div>` : ''}
+         </div>`}
+    <div class="loc-manual-label">Or paste Google Maps link / shop address manually:</div>
+    <input type="text" id="locText" placeholder="Maps link or shop address (Optional)" value="${escapeAttr(state.locText)}">
+  `;
+
+  let currentEstValue = 0;
+  const itemsHtml = state.items.length
+    ? state.items.map((it, i) => {
+        const p = findProduct(it.name);
+        const boxPx = p ? priceForBox(p) : 0;
+        const itemPcs = it.qty * (it.unit === 'Box' && it.sheetsPerBox ? it.sheetsPerBox : 1);
+        const itemVal = p && p.sheetsPerBox ? (itemPcs * (boxPx / p.sheetsPerBox)) : 0;
+        currentEstValue += itemVal;
+        return `
+          <div class="item-chip">
+            <div>
+              <div class="name">${escapeHtml(it.name)}</div>
+              <div class="meta">${it.qty} × ${it.unit}${it.unit === 'Box' && it.sheetsPerBox ? ` (${itemPcs} pcs total)` : ''}</div>
+              ${itemVal > 0 ? `<div class="price">Est. ₹${Math.round(itemVal).toLocaleString('en-IN')}</div>` : ''}
+            </div>
+            <button data-action="remove-item" data-index="${i}">✕</button>
+          </div>`;
+      }).join('')
+    : `<div class="empty-items">No items added to order list yet. Select a product below and tap "+ Add Item".</div>`;
+
+  const searchQ = (state.productSearch || '').trim().toLowerCase();
+  const filteredProducts = allProducts().filter(p => !searchQ || p.name.toLowerCase().includes(searchQ)).slice(0, 30);
+
+  const currentProduct = findProduct(state.draftProduct);
+  const currentStock = currentProduct ? (state.stock[currentProduct.name] || 0) : null;
+  let stockHint = '';
+  if (currentProduct && currentProduct.name !== 'Other (type below)') {
+    const boxes = currentProduct.sheetsPerBox ? Math.floor(currentStock / currentProduct.sheetsPerBox) : 0;
+    const rem = currentProduct.sheetsPerBox ? currentStock % currentProduct.sheetsPerBox : currentStock;
+    const requestedPieces = state.draftQty * (state.draftUnit === 'Box' ? (currentProduct.sheetsPerBox || 1) : 1);
+    const low = requestedPieces > currentStock;
+    stockHint = `<div class="stock-hint ${low ? 'low' : ''}">Cloud Stock: <b>${boxes} boxes + ${rem} loose pcs</b> (${currentStock} pcs total)${low ? ' — ⚠️ Requested quantity exceeds current available stock!' : ''}</div>`;
+  }
+
+  const photosHtml = state.photos.length
+    ? `<div class="photo-thumbs">${state.photos.map((p, i) => `<div class="photo-thumb"><img src="${p}" data-action="open-lightbox" data-img="${p}"><button data-action="remove-photo" data-index="${i}">✕</button></div>`).join('')}</div>`
+    : '';
+
+  return `
+    <header class="top">
+      <button class="back" data-action="go-home">‹ Home</button>
+      <div class="brand"><h1>Field Order Entry</h1></div>
+      <div class="sub">Order submits directly to Owner Dashboard in real-time</div>
+    </header>
+    <main>
+      <label class="field-label first">1. Select Sales Representative *</label>
+      <div class="name-row">
+        ${state.team.map(name => `<button class="name-btn ${state.salesperson === name ? 'active' : ''}" data-action="pick-name" data-name="${escapeAttr(name)}">${escapeHtml(name)}</button>`).join('') || `<div style="font-size:12.5px;color:var(--maroon);font-weight:700;">No active sales reps. Add reps in Sales Team screen.</div>`}
+      </div>
+
+      <label class="field-label">2. Shop / Retailer Name *</label>
+      <input type="text" id="shop" placeholder="e.g. Mahadev Kirana Store" value="${escapeAttr(state.shop)}">
+
+      <label class="field-label">3. Shop GPS Geolocation</label>
+      ${locBlock}
+
+      <label class="field-label">4. Store Front Photo / Counter Proof</label>
+      <div class="photo-row">
+        <label class="photo-btn">📷 Take Photo<input type="file" accept="image/*" capture="environment" id="cameraInput" style="display:none;"></label>
+        <label class="photo-btn">🖼 Choose Gallery<input type="file" accept="image/*" id="galleryInput" style="display:none;"></label>
+      </div>
+      ${photosHtml}
+
+      <label class="field-label" style="display:flex;justify-content:space-between;align-items:center;">
+        <span>5. Order Line Items * ${currentEstValue > 0 ? `(Total: ₹${Math.round(currentEstValue).toLocaleString('en-IN')})` : ''}</span>
+        <button data-action="go-stock" style="background:none;border:none;color:var(--maroon);font-weight:700;font-size:12px;cursor:pointer;text-decoration:underline;">📊 Check Stock</button>
+      </label>
+      ${itemsHtml}
+
+      <div class="item-add-form">
+        <div class="row1">
+          <input type="search" id="productSearch" autocomplete="off" inputmode="search"
+            placeholder="🔍 Search product — type without keyboard closing…" value="${escapeAttr(state.productSearch)}"
+            style="padding:10px 12px;font-size:14px;">
+          <div id="productResults" class="product-results" style="max-height:220px;overflow:auto;margin-top:6px;">
+            ${filteredProducts.length ? filteredProducts.map(p => `
+              <button type="button" class="product-result ${p.name === state.draftProduct ? 'selected' : ''}"
+                data-action="pick-product" data-product="${escapeAttr(p.name)}">
+                <span>${escapeHtml(p.name)}</span>
+                <small>${p.sheetsPerBox ? p.sheetsPerBox + ' pcs/box' : 'Custom unit'}</small>
+              </button>`).join('') : `<div class="empty-items">No product found. Add it from Cloud Inventory.</div>`}
+          </div>
+          ${state.draftProduct === "Other (type below)" ? `<input type="text" id="draftCustom" placeholder="Type custom item name" value="${escapeAttr(state.draftCustom)}">` : ''}
+          ${stockHint}
+          <div class="unit-3">
+            <select id="draftUnit">
+              <option ${state.draftUnit === 'Box' ? 'selected' : ''}>Box</option>
+              <option ${state.draftUnit === 'Sheet' ? 'selected' : ''}>Sheet</option>
+              <option ${state.draftUnit === 'Packet' ? 'selected' : ''}>Packet</option>
+            </select>
+            <div class="qty-stepper">
+              <button data-action="qty-minus">−</button>
+              <input type="number" id="draftQty" value="${state.draftQty}" min="1">
+              <button data-action="qty-plus">+</button>
+            </div>
+          </div>
+        </div>
+        <button class="add-item-btn" data-action="add-item">+ Add Item to Order</button>
+      </div>
+
+      <label class="field-label">Delivery Instructions / Notes</label>
+      <textarea id="notes" placeholder="e.g. Deliver after 3 PM, call owner on arrival">${escapeAttr(state.notes)}</textarea>
+    </main>
+    <div class="submit-bar">
+      <button class="clear-draft-btn" data-action="clear-draft">Clear Form</button>
+      <button class="submit-btn" id="submitBtn" data-action="submit-order" ${state.submitting ? 'disabled' : ''}>
+        ${state.submitting ? 'Submitting…' : `Submit Order`}
+      </button>
+    </div>
+  `;
+}
+
+function renderConfirm() {
+  return `
+    <header class="top"><div class="brand"><h1>Balaji Order Line</h1></div></header>
+    <main>
+      <div class="confirm">
+        <div class="tick">🎉</div>
+        <h2>Order Submitted & Synced!</h2>
+        <p>The order is logged into the live central cloud feed and stock has been automatically deducted.</p>
+        <button data-action="new-order">Take Another Order</button>
+        <button data-action="go-owner" style="margin-top:10px;background:#fff;color:var(--maroon);border:1.5px solid var(--maroon);">View Sales Feed</button>
+      </div>
+    </main>
+  `;
+}
+
+function renderOwner() {
+  let orders = [...state.ownerOrders].sort((a,b) => (b.createdAt || 0) - (a.createdAt || 0));
+  if (state.ownerFilter !== 'all') orders = orders.filter(o => o.status === state.ownerFilter);
+  if (state.ownerSearch.trim()) {
+    const q = state.ownerSearch.toLowerCase();
+    orders = orders.filter(o => o.shop.toLowerCase().includes(q) || (o.salesperson || '').toLowerCase().includes(q));
+  }
+
+  const cards = orders.map(o => {
+    const val = o.orderValue || computeOrderValue(o.items) || 0;
+    return `
+    <div class="order-card">
+      <div class="row-top">
+        <div>
+          <p class="shop">${escapeHtml(o.shop)}</p>
+          <div class="meta-line">By <b>${escapeHtml(o.salesperson || 'Rep')}</b> · ${timeAgo(o.createdAt)}</div>
+        </div>
+        <div style="text-align:right;">
+          <span class="status-pill ${o.status}">${o.status === 'done' ? 'Delivered' : 'Pending'}</span>
+          <div style="font-size:14px;font-weight:800;color:var(--maroon);margin-top:3px;">₹${Math.round(val).toLocaleString('en-IN')}</div>
+        </div>
+      </div>
+      <ul class="items">
+        ${(o.items || []).map(it => `<li><span>${escapeHtml(it.name)}</span><span>${it.qty} × ${it.unit}${it.unit === 'Box' && it.sheetsPerBox ? ` (${it.qty * it.sheetsPerBox} pcs)` : ''}</span></li>`).join('')}
+      </ul>
+      ${o.notes ? `<div class="notes">"${escapeHtml(o.notes)}"</div>` : ''}
+      ${(o.photos && o.photos.length) ? `<div class="photo-thumbs">${o.photos.map(p => `<div class="photo-thumb"><img src="${p}" data-action="open-lightbox" data-img="${p}"></div>`).join('')}</div>` : ''}
+      <div class="actions">
+        ${o.lat != null
+          ? `<a class="map-link" href="https://www.google.com/maps?q=${o.lat},${o.lng}" target="_blank" rel="noopener">📍 Maps</a>`
+          : (o.locText ? (/^https?:\/\//i.test(o.locText)
+              ? `<a class="map-link" href="${escapeAttr(o.locText)}" target="_blank" rel="noopener">📍 Maps</a>`
+              : `<span class="map-link" style="cursor:default;">📍 ${escapeHtml(o.locText)}</span>`) : '')}
+        <button class="done-btn" data-action="toggle-status" data-id="${o.id}">${o.status === 'done' ? 'Pending' : 'Delivered'}</button>
+        <button class="del-btn" data-action="delete-order" data-id="${o.id}">🗑 Clear</button>
+      </div>
+    </div>
+  `;}).join('');
+
+  const body = state.ownerLoading
+    ? `<div class="empty-state"><div class="icon">⏳</div>Connecting to Cloud Sales Feed…</div>`
+    : (orders.length ? cards : `<div class="empty-state"><div class="icon">📭</div>No orders matching current filter. Use the form to record test orders!</div>`);
+
+  return `
+    <header class="top">
+      <button class="back" data-action="go-home">‹ Home</button>
+      <div class="brand">
+        <h1>Live Owner Dashboard</h1>
+        <div style="display:flex;gap:6px;">
+          <button class="refresh-btn" data-action="export-pdf" style="background:var(--gold);color:#2C1C14;border:none;font-weight:800;">📄 Export PDF</button>
+        </div>
+      </div>
+      <div class="sub">Real-time incoming orders feed & field sales tracker</div>
+    </header>
+    <main>
+      <div class="search-box">
+        <input type="text" id="ownerSearch" placeholder="🔍 Search shop or sales rep name…" value="${escapeAttr(state.ownerSearch)}">
+      </div>
+      <div class="filter-row">
+        <div class="filter-chip ${state.ownerFilter === 'all' ? 'active' : ''}" data-action="filter" data-filter="all">All (${state.ownerOrders.length})</div>
+        <div class="filter-chip ${state.ownerFilter === 'pending' ? 'active' : ''}" data-action="filter" data-filter="pending">Pending (${state.ownerOrders.filter(o=>o.status==='pending').length})</div>
+        <div class="filter-chip ${state.ownerFilter === 'done' ? 'active' : ''}" data-action="filter" data-filter="done">Delivered (${state.ownerOrders.filter(o=>o.status==='done').length})</div>
+      </div>
+      ${body}
+    </main>
+  `;
+}
+
+function renderPdfReviewPanel() {
+  if (!state.pdfReview) return '';
+  const totalBoxes = state.pdfReview.reduce((n,r) => n + (parseInt(r.boxQty)||0), 0);
+  const totalLoose = state.pdfReview.reduce((n,r) => n + (parseInt(r.looseQty)||0), 0);
+  const totalPieces = state.pdfReview.reduce((n,r) => {
+    const p = findProduct(r.name);
+    const perBox = p && p.sheetsPerBox ? p.sheetsPerBox : 1;
+    return n + (parseInt(r.boxQty)||0)*perBox + (parseInt(r.looseQty)||0);
+  }, 0);
+  return `
+    <div class="review-panel">
+      <h3>Vendor Invoice Extracted — Review Before Inward</h3>
+      ${state.pdfMeta && state.pdfMeta.invoiceNo ? `<div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;">Bill #: <b>${escapeHtml(state.pdfMeta.invoiceNo)}</b> | Date: ${escapeHtml(state.pdfMeta.billDate || 'N/A')}</div>` : ''}
+      <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:10px;">Reading went wrong? Just type the correct numbers into <b>Boxes</b> and <b>Loose packets</b> below — everything is editable.</div>
+      ${state.pdfReview.length ? state.pdfReview.map((r, i) => {
+        const p = findProduct(r.name);
+        const perBox = p && p.sheetsPerBox ? p.sheetsPerBox : null;
+        const gramage = extractGramage(r.name);
+        const linePieces = (parseInt(r.boxQty)||0)*(perBox||1) + (parseInt(r.looseQty)||0);
+        return `
+        <div class="review-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <span style="flex:1;">
+              ${gramage ? `<span style="display:inline-block;background:var(--gold-soft);color:var(--maroon-dark);font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:20px;margin-right:6px;">${escapeHtml(gramage)}</span>` : ''}
+              <b>${escapeHtml(r.name)}</b>
+              ${r.sourceLine ? `<small style="display:block;color:var(--ink-soft);margin-top:2px;">Read from bill: "${escapeHtml(r.sourceLine)}"</small>` : ''}
+            </span>
+            <button type="button" data-action="remove-pdf-row" data-index="${i}" style="border:0;background:none;color:var(--maroon);font-size:16px;flex-shrink:0;">✕</button>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <label style="flex:1;font-size:10.5px;color:var(--ink-soft);font-weight:700;">Boxes${perBox ? ` (× ${perBox} pcs)` : ''}
+              <input type="number" min="0" value="${r.boxQty}" data-action="review-qty" data-index="${i}" style="margin-top:3px;padding:8px;font-size:13.5px;width:100%;">
+            </label>
+            <label style="flex:1;font-size:10.5px;color:var(--ink-soft);font-weight:700;">Loose packets
+              <input type="number" min="0" value="${r.looseQty||0}" data-action="review-loose" data-index="${i}" style="margin-top:3px;padding:8px;font-size:13.5px;width:100%;">
+            </label>
+          </div>
+          <div style="font-size:11px;color:var(--ink-soft);">= <b>${linePieces} pcs total</b> for this line</div>
+        </div>`;
+      }).join('') : '<div style="font-size:12.5px;color:var(--ink-soft);">No known product line items were detected. Use Cloud Inventory to add a product, then re-upload the bill.</div>'}
+      <div class="stock-hint" style="margin-top:8px;">Detected inward: <b>${totalBoxes} boxes + ${totalLoose} loose packets</b> = <b>${totalPieces} pcs</b>. Nothing changes until you confirm.</div>
+      <button class="apply-btn" data-action="apply-pdf-review">Confirm & Add All Stock to Cloud</button>
+      <button class="cancel-btn" data-action="cancel-pdf-review">Discard</button>
+    </div>
+  `;
+}
+
+function renderStock() {
+  const q = (state.stockSearch || '').trim().toLowerCase();
+  const filtered = allProducts().filter(p => !q || p.name.toLowerCase().includes(q));
+
+  const rows = filtered.map(p => {
+    const pieces = state.stock[p.name] || 0;
+    const boxes = p.sheetsPerBox ? Math.floor(pieces / p.sheetsPerBox) : 0;
+    const rem = p.sheetsPerBox ? pieces % p.sheetsPerBox : pieces;
+    const purchase = getProductPurchasePrice(p);
+    const selling = getProductSellingPrice(p);
+    const profit = selling - purchase;
+    return `
+      <div class="stock-row">
+        <div class="top-info">
+          <div>
+            <div class="pname">${extractGramage(p.name) ? `<span style="display:inline-block;background:var(--gold-soft);color:var(--maroon-dark);font-size:10px;font-weight:800;padding:1px 6px;border-radius:20px;margin-right:5px;vertical-align:middle;">${escapeHtml(extractGramage(p.name))}</span>` : ''}${escapeHtml(p.name)}</div>
+            <div class="pcount">Available: <b>${boxes} boxes + ${rem} loose</b> (${pieces} pcs)</div>
+            <div class="pcount">Purchase / Box: <b>₹${purchase.toFixed(2)}</b> · Selling / Box: <b>₹${selling.toFixed(2)}</b>
+              ${purchase || selling ? `<span class="profit-pill"> · Profit ₹${profit.toFixed(2)}/box</span>` : ''}</div>
+          </div>
+          <div class="stock-adj" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;">
+            <button data-action="stock-minus" data-product="${escapeAttr(p.name)}">−1 Box</button>
+            <button data-action="stock-plus" data-product="${escapeAttr(p.name)}">+1 Box</button>
+            <button data-action="pkt-minus" data-product="${escapeAttr(p.name)}">−1 Pkt</button>
+            <button data-action="pkt-plus" data-product="${escapeAttr(p.name)}">+1 Pkt</button>
+          </div>
+        </div>
+        <div class="catalog-grid" style="margin-top:2px;">
+          <label style="font-size:11px;color:var(--ink-soft);font-weight:700;">Purchase / Box
+            <input type="number" step="0.01" value="${purchase || ''}" data-action="set-purchase-price" data-product="${escapeAttr(p.name)}" style="margin-top:3px;padding:6px 8px;font-size:12px;"></label>
+          <label style="font-size:11px;color:var(--ink-soft);font-weight:700;">Selling / Box
+            <input type="number" step="0.01" value="${selling || ''}" data-action="set-price" data-product="${escapeAttr(p.name)}" style="margin-top:3px;padding:6px 8px;font-size:12px;"></label>
+        </div>
+      </div>`;
+  }).join('');
+
+  return `
+    <header class="top">
+      <button class="back" data-action="go-home">‹ Home</button>
+      <div class="brand"><h1>Cloud Inventory & Prices</h1></div>
+      <div class="sub">Live stock, purchase cost, selling price and margin.</div>
+    </header>
+    <main>
+      <div class="catalog-form">
+        <div style="font-size:15px;font-weight:800;margin-bottom:4px;">➕ Add New Product to Cloud Inventory</div>
+        <div class="pcount" style="margin-bottom:10px;">Add once here and it becomes available to every salesperson.</div>
+        <div class="catalog-grid">
+          <input class="full" type="text" id="newProductName" placeholder="Product name" value="${escapeAttr(state.productDraft.name)}">
+          <input type="number" id="newProductSheets" placeholder="Pieces per box (e.g. 72)" min="1" value="${escapeAttr(state.productDraft.sheetsPerBox)}">
+          <input type="number" step="0.01" id="newProductPurchase" placeholder="Purchase price / box" value="${escapeAttr(state.productDraft.purchasePrice)}">
+          <input type="number" step="0.01" id="newProductSelling" placeholder="Selling price / box" value="${escapeAttr(state.productDraft.sellingPrice)}">
+        </div>
+        <div class="catalog-actions">
+          <button class="primary" data-action="add-product">Add Product</button>
+          <button data-action="clear-product-form">Clear</button>
+        </div>
+      </div>
+      <div class="search-box">
+        <input type="search" id="stockSearch" autocomplete="off" placeholder="🔍 Search inventory item…" value="${escapeAttr(state.stockSearch)}">
+      </div>
+      ${renderPdfReviewPanel()}
+      ${state.stockLoading ? `<div class="empty-state"><div class="icon">⏳</div>Loading inventory data…</div>` : (rows || `<div class="empty-state">No matching stock items found.</div>`)}
+    </main>
+  `;
+}
+function renderPurchases() {
+  const history = state.purchases.slice().sort((a,b) => (b.createdAt || 0) - (a.createdAt || 0)).map(p => `
+    <div class="order-card">
+      <div class="row-top">
+        <div>
+          <p class="shop">${p.invoiceNo ? 'Bill #' + escapeHtml(p.invoiceNo) : 'Stock Inward Log'}</p>
+          <div class="meta-line">${p.billDate ? escapeHtml(p.billDate) + ' · ' : ''}${timeAgo(p.createdAt)}</div>
+        </div>
+        <div style="text-align:right;"><span class="status-pill done">+${p.totalPieces || 0} pcs</span></div>
+      </div>
+      <ul class="items">
+        ${(p.items || []).map(it => {
+          const perBox = it.sheetsPerBox || 1;
+          const loose = it.looseQty || 0;
+          const pcs = it.boxQty * perBox + loose;
+          return `<li><span>${escapeHtml(it.name)}</span><span>+${it.boxQty} boxes${loose ? ` + ${loose} loose` : ''} (${pcs} pcs)</span></li>`;
+        }).join('')}
+      </ul>
+      <div class="actions">
+        <button class="del-btn" data-action="delete-purchase" data-id="${escapeAttr(p.id)}">🗑 Delete Bill & Reverse Stock</button>
+      </div>
+    </div>
+  `).join('');
+
+  return `
+    <header class="top">
+      <button class="back" data-action="go-home">‹ Home</button>
+      <div class="brand"><h1>Vendor Bill Stock Inward</h1></div>
+      <div class="sub">Upload invoice, review every detected line, then confirm.</div>
+    </header>
+    <main>
+      <div class="import-card">
+        <div style="font-size:32px;">📄</div>
+        <div style="font-weight:800;margin:6px 0 2px;font-size:14.5px;">Upload Vendor Invoice PDF</div>
+        <p>Multi-line extraction with review before stock is changed.</p>
+        <label class="photo-btn" style="display:inline-block;margin-top:10px;">${state.pdfBusy ? 'Parsing PDF File…' : '📁 Choose Invoice PDF'}<input type="file" accept="application/pdf" id="pdfInput" style="display:none;" ${state.pdfBusy ? 'disabled' : ''}></label>
+      </div>
+      ${renderPdfReviewPanel()}
+      <label class="field-label first">Purchase Logs</label>
+      ${state.purchasesLoading ? `<div class="empty-state"><div class="icon">⏳</div>Loading purchase logs…</div>` : (history || `<div class="empty-state"><div class="icon">🧾</div>No vendor bills logged yet.</div>`)}
+    </main>
+  `;
+}
+function renderPayments() {
+  const shopMap = {};
+  
+  state.ownerOrders.forEach(o => {
+    const name = (o.shop || '').trim();
+    if (!name) return;
+    if (!shopMap[name]) shopMap[name] = { shop: name, totalOrdered: 0, totalPaid: 0, orders: [], payments: [] };
+    const val = o.orderValue || computeOrderValue(o.items) || 0;
+    shopMap[name].totalOrdered += val;
+    shopMap[name].orders.push(o);
+  });
+
+  state.payments.forEach(p => {
+    const name = (p.shop || '').trim();
+    if (!name) return;
+    if (!shopMap[name]) shopMap[name] = { shop: name, totalOrdered: 0, totalPaid: 0, orders: [], payments: [] };
+    shopMap[name].totalPaid += (parseFloat(p.amount) || 0);
+    shopMap[name].payments.push(p);
+  });
+
+  const shopList = Object.values(shopMap);
+  const grandOrdered = shopList.reduce((s, x) => s + x.totalOrdered, 0);
+  const grandPaid = shopList.reduce((s, x) => s + x.totalPaid, 0);
+  const grandDue = Math.max(0, grandOrdered - grandPaid);
+
+  const cardsHtml = shopList.map(s => {
+    const due = s.totalOrdered - s.totalPaid;
+    const isExpanded = state.expandedShop === s.shop;
+
+    const timeline = [
+      ...s.orders.map(o => ({ type: 'order', date: o.createdAt || 0, desc: `Order (${(o.items||[]).length} items)`, amount: o.orderValue || computeOrderValue(o.items) || 0 })),
+      ...s.payments.map(p => ({ type: 'payment', date: p.createdAt || 0, desc: `Paid (${p.mode || 'Cash'}) ${p.note ? ' - ' + p.note : ''}`, amount: parseFloat(p.amount) || 0 }))
+    ].sort((a,b) => b.date - a.date);
+
+    return `
+      <div class="ledger-card">
+        <div class="ledger-header">
+          <div>
+            <p class="ledger-shop">${escapeHtml(s.shop)}</p>
+            <div style="font-size:12px;color:var(--ink-soft);margin-top:2px;">
+              Billed: ₹${Math.round(s.totalOrdered).toLocaleString('en-IN')} | Paid: ₹${Math.round(s.totalPaid).toLocaleString('en-IN')}
+            </div>
+          </div>
+          <div class="ledger-bal">
+            <div class="amt ${due > 0 ? 'due' : 'clear'}">₹${Math.round(Math.abs(due)).toLocaleString('en-IN')}</div>
+            <div style="font-size:11px;font-weight:700;color:var(--ink-soft);">${due > 0 ? 'DUE' : (due < 0 ? 'ADVANCE' : 'CLEARED')}</div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button data-action="open-pay-modal" data-shop="${escapeAttr(s.shop)}" style="flex:1;padding:8px;border-radius:8px;background:var(--green);color:#fff;border:none;font-size:12px;font-weight:700;cursor:pointer;">+ Record Payment</button>
+          <button data-action="copy-whatsapp" data-shop="${escapeAttr(s.shop)}" data-due="${Math.round(due)}" style="padding:8px 10px;border-radius:8px;background:var(--gold-soft);color:var(--maroon-dark);border:1.5px solid var(--line);font-size:12px;font-weight:700;cursor:pointer;">💬 Share Bill</button>
+          <button data-action="toggle-expand-shop" data-shop="${escapeAttr(s.shop)}" style="padding:8px 10px;border-radius:8px;background:#fff;border:1.5px solid var(--line);font-size:12px;font-weight:700;cursor:pointer;">${isExpanded ? 'Hide' : 'Ledger'}</button>
+        </div>
+
+        ${isExpanded ? `
+          <div class="ledger-details">
+            <div style="font-size:11.5px;font-weight:800;margin-bottom:6px;color:var(--ink-soft);">TRANSACTION HISTORY</div>
+            ${timeline.map(t => `
+              <div class="ledger-item ${t.type}">
+                <div>
+                  <div style="font-weight:700;">${t.type === 'payment' ? '💵 Paid' : '📦 Order'}: ${escapeHtml(t.desc)}</div>
+                  <div style="font-size:11px;color:var(--ink-soft);">${timeAgo(t.date)}</div>
+                </div>
+                <div style="font-weight:800;font-size:12.5px;">${t.type === 'payment' ? '-' : '+'}₹${Math.round(t.amount).toLocaleString('en-IN')}</div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <header class="top">
+      <button class="back" data-action="go-home">‹ Home</button>
+      <div class="brand"><h1>Khata & Shop Balances</h1></div>
+      <div class="sub">Track collections, record payments & WhatsApp balance statements</div>
+    </header>
+    <main>
+      <div class="stat-row">
+        <div class="stat-card">
+          <div class="label">Total Billed</div>
+          <div class="val">₹${Math.round(grandOrdered).toLocaleString('en-IN')}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Total Collected</div>
+          <div class="val" style="color:var(--green);">₹${Math.round(grandPaid).toLocaleString('en-IN')}</div>
+        </div>
+      </div>
+
+      ${state.paymentModalShop ? `
+        <div class="review-panel" style="border-color:var(--green);">
+          <h3>Record Payment from: ${escapeHtml(state.paymentModalShop)}</h3>
+          <label class="field-label first">Amount Collected (₹)</label>
+          <input type="number" id="paymentDraftAmount" placeholder="e.g. 1500" value="${escapeAttr(state.paymentDraftAmount)}">
+          <label class="field-label">Payment Mode</label>
+          <select id="paymentDraftMode">
+            <option value="Cash" ${state.paymentDraftMode === 'Cash' ? 'selected' : ''}>Cash</option>
+            <option value="UPI / GPay" ${state.paymentDraftMode === 'UPI / GPay' ? 'selected' : ''}>UPI / GPay / PhonePe</option>
+            <option value="Cheque" ${state.paymentDraftMode === 'Cheque' ? 'selected' : ''}>Cheque</option>
+            <option value="Bank Transfer" ${state.paymentDraftMode === 'Bank Transfer' ? 'selected' : ''}>Bank Transfer</option>
+          </select>
+          <label class="field-label">Note / Reference No. (Optional)</label>
+          <input type="text" id="paymentDraftNote" placeholder="e.g. UPI Ref #98124" value="${escapeAttr(state.paymentDraftNote)}">
+          <button class="apply-btn" data-action="save-payment">Save Payment Entry</button>
+          <button class="cancel-btn" data-action="close-pay-modal">Cancel</button>
+        </div>
+      ` : ''}
+
+      <label class="field-label first">Shop Khata Accounts</label>
+      ${shopList.length ? cardsHtml : `<div class="empty-state"><div class="icon">💵</div>No shop transactions recorded yet.</div>`}
+    </main>
+  `;
+}
+
+function renderTeam() {
+  const rows = state.team.map(name => `
+    <div class="stock-row" style="flex-direction:row;align-items:center;justify-content:space-between;">
+      <div class="pname">${escapeHtml(name)}</div>
+      <button data-action="remove-team" data-name="${escapeAttr(name)}" style="border:1.5px solid var(--maroon);color:var(--maroon);background:#fff;border-radius:8px;padding:6px 11px;font-weight:700;font-size:12px;cursor:pointer;">Remove Rep</button>
+    </div>`).join('') || `<div class="empty-state"><div class="icon">👥</div>No sales reps listed. Add rep below.</div>`;
+
+  return `
+    <header class="top">
+      <button class="back" data-action="go-home">‹ Home</button>
+      <div class="brand"><h1>Sales Team</h1></div>
+      <div class="sub">Active representatives available during field order taking</div>
+    </header>
+    <main>
+      <div class="item-add-form" style="margin-top:0;">
+        <label class="field-label first" style="margin-top:0;">Add New Sales Rep</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="newTeamName" placeholder="e.g. Suresh Patel" value="${escapeAttr(state.newTeamName)}">
+        </div>
+        <button class="add-item-btn" data-action="add-team">+ Add Sales Representative</button>
+      </div>
+      <label class="field-label">Active Team</label>
+      ${state.teamLoading ? `<div class="empty-state"><div class="icon">⏳</div>Loading team list…</div>` : rows}
+    </main>
+  `;
+}
+
+function computeProductStats(orders) {
+  const stats = {};
+  orders.forEach(o => {
+    (o.items || []).forEach(it => {
+      const product = findProduct(it.name);
+      const key = it.name;
+      if (!stats[key]) stats[key] = { name: key, sheetsPerBox: product ? product.sheetsPerBox : null, totalPieces: 0, orderCount: 0 };
+      const pieces = it.qty * (it.unit === 'Box' ? (product && product.sheetsPerBox ? product.sheetsPerBox : 1) : 1);
+      stats[key].totalPieces += pieces;
+      stats[key].orderCount += 1;
+    });
+  });
+  return Object.values(stats).sort((a,b) => b.totalPieces - a.totalPieces);
+}
+
+function renderAnalysis() {
+  const statsList = computeProductStats(state.ownerOrders);
+  const totalSales = state.ownerOrders.reduce((s,o)=>s+(o.orderValue||computeOrderValue(o.items)||0),0);
+  const totalCost = state.ownerOrders.reduce((s,o)=>s+(o.items||[]).reduce((x,it)=>{
+    const p=findProduct(it.name); if(!p) return x;
+    const pcs=it.qty*(it.unit==='Box'?(p.sheetsPerBox||1):1);
+    return x + pcs*((getProductPurchasePrice(p))/(p.sheetsPerBox||1));
+  },0),0);
+  const profit = totalSales-totalCost;
+  const top = statsList.slice(0,10);
+  return `
+    <header class="top">
+      <button class="back" data-action="go-home">‹ Home</button>
+      <div class="brand"><h1>Sales & Stock Analysis</h1></div>
+      <div class="sub">Sales, margin, product movement and stock health.</div>
+    </header>
+    <main>
+      <div class="stat-row">
+        <div class="stat-card"><div class="label">Sales Value</div><div class="val">₹${Math.round(totalSales).toLocaleString('en-IN')}</div><div class="subval">${state.ownerOrders.length} orders</div></div>
+        <div class="stat-card"><div class="label">Estimated Gross Profit</div><div class="val">₹${Math.round(profit).toLocaleString('en-IN')}</div><div class="subval">Sales minus purchase cost</div></div>
+      </div>
+      <div class="catalog-form">
+        <div style="font-weight:800;margin-bottom:8px;">📊 Top Products by Pieces Sold</div>
+        <canvas id="salesChart" height="260"></canvas>
+      </div>
+      <div class="catalog-form">
+        <div style="font-weight:800;margin-bottom:8px;">📦 Stock Health</div>
+        <canvas id="stockChart" height="240"></canvas>
+      </div>
+      ${top.length ? top.map((s,i)=>{
+        const p=findProduct(s.name), stock=state.stock[s.name]||0, cost=getProductPurchasePrice(p);
+        const selling=getProductSellingPrice(p), margin=s.totalPieces*((selling-cost)/(p?.sheetsPerBox||1));
+        return `<div class="stock-row"><div class="pname">#${i+1} ${escapeHtml(s.name)}</div>
+          <div class="pcount">Sold: <b>${s.totalPieces}</b> pcs · Orders: <b>${s.orderCount}</b> · Current stock: <b>${stock}</b> pcs</div>
+          <div class="pcount">Estimated gross profit from this product: <b>₹${Math.round(margin).toLocaleString('en-IN')}</b></div></div>`;
+      }).join('') : `<div class="empty-state"><div class="icon">📈</div>No order sales data available yet.</div>`}
+    </main>`;
+}
+function initAnalysisCharts() {
+  if (!window.Chart || state.screen !== 'analysis') return;
+  const stats=computeProductStats(state.ownerOrders).slice(0,10);
+  const salesCanvas=document.getElementById('salesChart');
+  if(salesCanvas) new Chart(salesCanvas,{type:'bar',data:{labels:stats.map(x=>x.name.length>22?x.name.slice(0,22)+'…':x.name),datasets:[{label:'Pieces sold',data:stats.map(x=>x.totalPieces)}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{ticks:{autoSkip:false,maxRotation:65,minRotation:35}}}}});
+  const stockData=allProducts().map(p=>({name:p.name,stock:state.stock[p.name]||0})).sort((a,b)=>a.stock-b.stock).slice(0,12);
+  const stockCanvas=document.getElementById('stockChart');
+  if(stockCanvas) new Chart(stockCanvas,{type:'bar',data:{labels:stockData.map(x=>x.name.length>22?x.name.slice(0,22)+'…':x.name),datasets:[{label:'Available pieces',data:stockData.map(x=>x.stock)}]},options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false}}}});
+}
+function escapeHtml(s) { return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function escapeAttr(s) { return escapeHtml(s); }
+
+function timeAgo(ts) {
+  if (!ts) return 'just now';
+  const diff = Math.max(0, Date.now() - ts);
+  const mins = Math.floor(diff/60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return mins + ' min ago';
+  const hrs = Math.floor(mins/60);
+  if (hrs < 24) return hrs + ' hr ago';
+  const days = Math.floor(hrs/24);
+  return days + ' day' + (days > 1 ? 's' : '') + ' ago';
+}
+
+function resizeImage(file, maxDim, quality) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+        else if (h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function saveOrderToCloud(order) {
+  if (!db || !currentUser) cloudRequiredError();
+  const orderDoc = doc(getPublicCollection('orders'), order.id);
+  await setDoc(orderDoc, order);
+}
+
+async function updateOrderStatusCloud(id, newStatus) {
+  if (!db || !currentUser) cloudRequiredError();
+  const orderDoc = doc(getPublicCollection('orders'), id);
+  await updateDoc(orderDoc, { status: newStatus });
+}
+
+async function deleteOrderCloud(id) {
+  if (!db || !currentUser) cloudRequiredError();
+  const orderDoc = doc(getPublicCollection('orders'), id);
+  await deleteDoc(orderDoc);
+}
+
+async function saveStockToCloud(newStock) {
+  if (!db || !currentUser) cloudRequiredError();
+  await setDoc(getPublicDoc('inventory', 'stock_doc'), { data: newStock });
+}
+
+async function savePricesToCloud(newPrices) {
+  if (!db || !currentUser) cloudRequiredError();
+  await setDoc(getPublicDoc('inventory', 'prices_doc'), { data: newPrices });
+}
+async function savePurchasePricesToCloud(newPrices) {
+  if (!db || !currentUser) cloudRequiredError();
+  await setDoc(getPublicDoc('inventory', 'purchase_prices_doc'), { data: newPrices });
+}
+async function saveCatalogToCloud(products) {
+  if (!db || !currentUser) cloudRequiredError();
+  const custom = products.filter(p => !DEFAULT_PRODUCTS.some(d => d.name === p.name) && p.name !== 'Other (type below)');
+  await setDoc(getPublicDoc('inventory', 'catalog_doc'), { products: custom });
+}
+async function deletePurchaseCloud(id) {
+  if (!db || !currentUser) cloudRequiredError();
+  await deleteDoc(doc(getPublicCollection('purchases'), id));
+}
+
+async function savePurchaseToCloud(record) {
+  if (!db || !currentUser) cloudRequiredError();
+  const purDoc = doc(getPublicCollection('purchases'), record.id);
+  await setDoc(purDoc, record);
+}
+
+async function savePaymentToCloud(record) {
+  if (!db || !currentUser) cloudRequiredError();
+  const payDoc = doc(getPublicCollection('payments'), record.id);
+  await setDoc(payDoc, record);
+}
+
+async function saveTeamToCloud(members) {
+  if (!db || !currentUser) cloudRequiredError();
+  await setDoc(getPublicDoc('settings', 'team_doc'), { members });
+}
+
+async function deductStockForOrder(items) {
+  let changed = false;
+  const updatedStock = { ...state.stock };
+  items.forEach(it => {
+    const product = findProduct(it.name);
+    if (!product || !product.sheetsPerBox) return;
+    const pieces = it.qty * (it.unit === 'Box' ? product.sheetsPerBox : 1);
+    updatedStock[it.name] = (updatedStock[it.name] || 0) - pieces;
+    changed = true;
+  });
+  if (changed) {
+    state.stock = updatedStock;
+    await saveStockToCloud(updatedStock);
+  }
+}
+
+function getLocation() {
+  state.locError = null;
+
+  // Browser geolocation is available only in a secure context (HTTPS or localhost).
+  // Check this before requesting permission so the user gets an actionable message.
+  if (window.isSecureContext === false) {
+    state.locLoading = false;
+    state.locError = "🔒 Location requires a secure website. Open this app using its HTTPS Vercel URL (not a local file or HTTP link).";
+    render();
+    return;
+  }
+
+  if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+    state.locLoading = false;
+    state.locError = "This browser does not support location access. Open the app in Chrome or another updated browser.";
+    render();
+    return;
+  }
+
+  state.locLoading = true;
+  render();
+
+  const handleLocationError = (err, allowFallback) => {
+    // A permission denial will not be fixed by retrying with lower accuracy.
+    if (err && err.code === 1) {
+      state.locLoading = false;
+      state.locError = "🔒 Location permission is blocked. In your browser/site settings, set Location to Allow, make sure phone Location/GPS is ON, then tap Auto-Capture again.";
+      render();
+      return;
+    }
+
+    // If high-accuracy GPS times out or is unavailable, make one network/location-services fallback attempt.
+    if (allowFallback && err && (err.code === 2 || err.code === 3)) {
+      navigator.geolocation.getCurrentPosition(
+        onLocationSuccess,
+        fallbackErr => handleLocationError(fallbackErr, false),
+        { enableHighAccuracy: false, timeout: 20000, maximumAge: 60000 }
+      );
+      return;
+    }
+
+    state.locLoading = false;
+    if (err && err.code === 2) {
+      state.locError = "📡 Your device could not determine a location. Turn on phone Location/GPS, enable Google Location Accuracy if available, and try again outdoors.";
+    } else if (err && err.code === 3) {
+      state.locError = "⏱️ Location request timed out. Check your GPS signal and internet connection, then tap Auto-Capture again.";
+    } else {
+      state.locError = `⚠️ Could not get location${err && err.message ? ': ' + err.message : '. Check browser location permission and device GPS settings.'}`;
+    }
+    render();
+  };
+
+  const onLocationSuccess = pos => {
+    const latitude = pos && pos.coords && pos.coords.latitude;
+    const longitude = pos && pos.coords && pos.coords.longitude;
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      handleLocationError({ code: 2 }, false);
+      return;
+    }
+    state.lat = latitude;
+    state.lng = longitude;
+    state.locLoading = false;
+    state.locError = null;
+    render();
+  };
+
+  // This function is called directly by the user's button click, preserving the
+  // browser's required user gesture for the location permission prompt.
+  navigator.geolocation.getCurrentPosition(
+    onLocationSuccess,
+    err => handleLocationError(err, true),
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+  );
+}
+
+function addItem() {
+  const isOther = state.draftProduct === "Other (type below)";
+  const name = isOther ? (state.draftCustom || '').trim() : state.draftProduct;
+  if (!name) {
+    showToast("⚠️ Please enter a custom product name.");
+    return;
+  }
+  const product = findProduct(state.draftProduct);
+  const sheetsPerBox = (!isOther && product) ? product.sheetsPerBox : null;
+  state.items.push({ name, unit: state.draftUnit, qty: state.draftQty, sheetsPerBox });
+  state.draftCustom = ''; state.draftQty = 1;
+  render();
+}
+
+async function submitOrder() {
+  if (state.submitting) return;
+
+  if (!state.salesperson) {
+    showToast("⚠️ Please select a Sales Representative!");
+    return;
+  }
+  if (!state.shop.trim()) {
+    showToast("⚠️ Please enter the Shop / Retailer Name!");
+    return;
+  }
+  if (state.items.length === 0) {
+    showToast("⚠️ Please add at least 1 item to the order!");
+    return;
+  }
+
+  state.submitting = true; render();
+  const orderValue = computeOrderValue(state.items);
+  const order = {
+    id: Date.now() + '-' + Math.random().toString(36).slice(2,8),
+    salesperson: state.salesperson,
+    shop: state.shop.trim(),
+    lat: state.lat,
+    lng: state.lng,
+    locText: state.locText.trim() || (state.lat ? `${state.lat.toFixed(4)}, ${state.lng.toFixed(4)}` : 'In-Person Store Visit'),
+    items: [...state.items],
+    notes: state.notes.trim(),
+    photos: [...state.photos],
+    orderValue: Math.round(orderValue * 100) / 100,
+    status: 'pending',
+    createdAt: Date.now()
+  };
+
+  try {
+    await saveOrderToCloud(order);
+    await deductStockForOrder(order.items);
+    state.submitting = false;
+    state.screen = 'confirm';
+  } catch(e) {
+    console.error("Order submit failed:", e);
+    state.submitting = false;
+    showToast("❌ Unable to submit order to cloud. Please check network.");
+  }
+  render();
+}
+
+function exportSalesPdf() {
+  if (!window.jspdf) {
+    showToast("PDF generator library is loading. Please try again.");
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  doc.setFontSize(18);
+  doc.setTextColor(158, 32, 26);
+  doc.text("BALAJI ORDER LINE — CLOUD REPORT", 14, 16);
+
+  doc.setFontSize(10);
+  doc.setTextColor(110, 92, 80);
+  doc.text(`Daily Sales & Order Summary Report — ${new Date().toLocaleDateString('en-IN', { dateStyle: 'full' })}`, 14, 23);
+
+  const totalOrders = state.ownerOrders.length;
+  const totalVal = state.ownerOrders.reduce((s,o) => s + (o.orderValue || computeOrderValue(o.items) || 0), 0);
+
+  doc.setFontSize(11);
+  doc.setTextColor(44, 28, 20);
+  doc.text(`Total Orders: ${totalOrders}   |   Total Sales Value: Rs. ${Math.round(totalVal).toLocaleString('en-IN')}`, 14, 32);
+
+  const tableData = state.ownerOrders.map((o, index) => {
+    const val = o.orderValue || computeOrderValue(o.items) || 0;
+    const itemsSummary = (o.items || []).map(it => `${it.qty}x ${it.unit} ${it.name}`).join(', ');
+    return [
+      index + 1,
+      o.shop,
+      o.salesperson || 'N/A',
+      itemsSummary,
+      `Rs. ${Math.round(val).toLocaleString('en-IN')}`,
+      o.status === 'done' ? 'Delivered' : 'Pending'
+    ];
+  });
+
+  doc.autoTable({
+    startY: 38,
+    head: [['#', 'Shop Name', 'Sales Rep', 'Items Summary', 'Value', 'Status']],
+    body: tableData,
+    headStyles: { fillColor: [158, 32, 26], textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 9, cellPadding: 3 },
+    columnStyles: {
+      0: { cellWidth: 10 },
+      1: { cellWidth: 35 },
+      2: { cellWidth: 25 },
+      3: { cellWidth: 70 },
+      4: { cellWidth: 25 },
+      5: { cellWidth: 20 }
+    }
+  });
+
+  doc.save(`Balaji_Sales_Report_${new Date().toISOString().slice(0,10)}.pdf`);
+  showToast("📄 Sales PDF report generated!");
+}
+
+async function parseVendorPdf(file) {
+  if (!window.pdfjsLib) { showToast("PDF parser component loading..."); return; }
+  state.pdfBusy = true; render();
+  try {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const lines = [];
+    for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+      const page = await pdf.getPage(pageNo);
+      const content = await page.getTextContent();
+      const rows = new Map();
+      content.items.forEach(item => {
+        const y = Math.round(item.transform[5] / 2) * 2;
+        const x = item.transform[4];
+        if (!rows.has(y)) rows.set(y, []);
+        rows.get(y).push({x, str: item.str});
+      });
+      [...rows.entries()].sort((a,b)=>b[0]-a[0]).forEach(([y,items]) => {
+        const text = items.sort((a,b)=>a.x-b.x).map(x=>x.str).join(' ').replace(/\s+/g,' ').trim();
+        if (text) lines.push(text);
+      });
+    }
+
+    const products = allProducts();
+    const normalized = products.map(p => ({p, n: normalizeProductText(p.name)}));
+    const matches = [];
+
+    // Robust line matching: exact normalized token containment first, then token-overlap scoring.
+    lines.forEach(line => {
+      const ln = normalizeProductText(line);
+      if (!ln) return;
+      let best = null, bestScore = 0;
+      normalized.forEach(({p,n}) => {
+        if (!n) return;
+        if (ln.includes(n) || n.includes(ln)) {
+          const score = Math.min(n.length, ln.length) / Math.max(n.length, ln.length) + 1;
+          if (score > bestScore) { bestScore = score; best = p; }
+          return;
+        }
+        const a = new Set(n.split(' ')), b = new Set(ln.split(' '));
+        const overlap = [...a].filter(t=>b.has(t)).length;
+        const score = overlap / Math.max(1, a.size);
+        if (score >= 0.72 && score > bestScore) { bestScore = score; best = p; }
+      });
+      if (!best) return;
+
+      // Prefer quantity after the product name, otherwise use a plausible numeric field on the same line.
+      const rawAfter = line.replace(new RegExp(best.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'),'');
+      const nums = [...rawAfter.matchAll(/\b(\d{1,6}(?:\.\d+)?)\b/g)].map(m=>parseFloat(m[1]));
+      const qtyCandidates = nums.filter(n => Number.isInteger(n) && n > 0 && n < 100000);
+      let qty = qtyCandidates.length ? qtyCandidates[0] : 1;
+
+      // If the line contains several numbers (MRP, rate, amount, qty), test the number immediately
+      // before a common quantity/unit label first.
+      const unitMatch = line.match(/(\d+)\s*(?:BOX|CS|CTN|CARTON|PCS|NOS|PC|PKT|PACK|UNIT|SET)\b/i);
+      if (unitMatch) qty = parseInt(unitMatch[1],10);
+
+      const existing = matches.find(m => m.name === best.name);
+      if (existing) existing.boxQty += qty;
+      else matches.push({name: best.name, boxQty: qty, looseQty: 0, sourceLine: line});
+    });
+
+    // Fallback for PDFs where product name and quantity are split across adjacent text rows.
+    if (!matches.length) {
+      for (let i=0;i<lines.length;i++) {
+        const ln = normalizeProductText(lines[i]);
+        const hit = normalized.find(({n}) => n && (ln.includes(n) || n.includes(ln)));
+        if (hit) {
+          let qty = 1;
+          for (let j=i;j<Math.min(lines.length,i+3);j++) {
+            const m=lines[j].match(/\b(\d+)\s*(?:BOX|CS|CTN|PCS|NOS|PC|PKT|PACK|UNIT|SET)?\b/i);
+            if(m){ qty=parseInt(m[1],10); break; }
+          }
+          matches.push({name:hit.p.name,boxQty:qty,looseQty:0,sourceLine:lines[i]});
+        }
+      }
+    }
+
+    state.pdfExtractedLines = lines;
+    state.pdfReview = matches;
+    state.pdfMeta = { invoiceNo: "BAL-" + Math.floor(100000 + Math.random()*900000), billDate: new Date().toLocaleDateString('en-IN'), fileName: file.name };
+    if (!matches.length) showToast("⚠️ No product lines confidently detected. Nothing was added to stock.");
+  } catch(e) {
+    console.error("PDF Parsing error:", e);
+    state.pdfReview = [];
+    state.pdfMeta = { invoiceNo: null, billDate: new Date().toLocaleDateString('en-IN') };
+    showToast("⚠️ Could not read this PDF. You can still add stock manually.");
+  }
+  state.pdfBusy = false; render();
+}
+
+async function applyPdfReview() {
+  const review = state.pdfReview || [];
+  const purchaseItems = [];
+  const updatedStock = { ...state.stock };
+  review.forEach(r => {
+    const product = findProduct(r.name);
+    const boxQty = parseInt(r.boxQty,10) || 0;
+    const looseQty = parseInt(r.looseQty,10) || 0;
+    if (!product || (!boxQty && !looseQty)) return;
+    const perBox = product.sheetsPerBox || 1;
+    const pcs = boxQty * perBox + looseQty;
+    updatedStock[r.name] = (updatedStock[r.name] || 0) + pcs;
+    purchaseItems.push({ name:r.name, boxQty, looseQty, sheetsPerBox:perBox, purchasePrice:getProductPurchasePrice(product) });
+  });
+  if (!purchaseItems.length) { showToast("No valid items to add."); return; }
+
+  await saveStockToCloud(updatedStock);
+  state.stock = updatedStock;
+  const meta = state.pdfMeta || {};
+  const record = {
+    id: Date.now() + '-' + Math.random().toString(36).slice(2,8),
+    createdAt: Date.now(), invoiceNo: meta.invoiceNo || null, billDate: meta.billDate || null,
+    fileName: meta.fileName || null, items: purchaseItems,
+    totalPieces: purchaseItems.reduce((s,it)=>s+it.boxQty*it.sheetsPerBox+(it.looseQty||0),0)
+  };
+  await savePurchaseToCloud(record);
+  state.pdfReview=null; state.pdfMeta=null; state.pdfExtractedLines=[];
+  showToast('Stock inventory updated on cloud.');
+  render();
+}
+
+async function deletePurchaseAndReverse(id) {
+  const purchase = state.purchases.find(p => p.id === id);
+  if (!purchase) return;
+  if (!confirm("Delete this vendor bill and reverse its stock from inventory?")) return;
+  const updated = {...state.stock};
+  (purchase.items||[]).forEach(it => {
+    const pcs=(parseInt(it.boxQty,10)||0)*(parseInt(it.sheetsPerBox,10)||1)+(parseInt(it.looseQty,10)||0);
+    updated[it.name]=Math.max(0,(updated[it.name]||0)-pcs);
+  });
+  await saveStockToCloud(updated);
+  await deletePurchaseCloud(id);
+  state.stock=updated;
+  showToast("Vendor bill deleted and stock reversed.");
+  render();
+}
+
+async function savePaymentEntry() {
+  const amt = parseFloat(state.paymentDraftAmount);
+  if (!amt || amt <= 0) { showToast("Please enter a valid payment amount."); return; }
+  const record = {
+    id: Date.now() + '-' + Math.random().toString(36).slice(2,8),
+    shop: state.paymentModalShop,
+    amount: amt,
+    mode: state.paymentDraftMode || 'Cash',
+    note: (state.paymentDraftNote || '').trim(),
+    createdAt: Date.now()
+  };
+  await savePaymentToCloud(record);
+  state.paymentModalShop = null;
+  state.paymentDraftAmount = '';
+  showToast(`Payment of ₹${amt} logged for ${record.shop}`);
+  render();
+}
+
+function copyWhatsAppStatement(shop, dueAmt) {
+  const text = `Balaji Order Line — Khata Statement\nShop Name: ${shop}\nOutstanding Balance Due: ₹${dueAmt}\n\nPlease clear the pending balance. Thank you!`;
+  
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      showToast("Statement copied to clipboard!");
+    }).catch(() => {
+      fallbackCopyText(text);
+    });
+  } else {
+    fallbackCopyText(text);
+  }
+}
+
+function fallbackCopyText(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+    showToast("Statement copied to clipboard!");
+  } catch (err) {
+    showToast("Could not auto-copy statement.");
+  }
+  document.body.removeChild(ta);
+}
+
+function attachHandlers() {
+  const app = document.getElementById('app');
+
+  // Input bindings
+  const shopEl = document.getElementById('shop');
+  if (shopEl) shopEl.oninput = e => { state.shop = e.target.value; };
+
+  const locTextEl = document.getElementById('locText');
+  if (locTextEl) locTextEl.oninput = e => { state.locText = e.target.value; };
+
+  const notesEl = document.getElementById('notes');
+  if (notesEl) notesEl.oninput = e => { state.notes = e.target.value; };
+
+  const draftProductEl = document.getElementById('draftProduct');
+  if (draftProductEl) draftProductEl.onchange = e => { state.draftProduct = e.target.value; render(); };
+
+  const draftCustomEl = document.getElementById('draftCustom');
+  if (draftCustomEl) draftCustomEl.oninput = e => { state.draftCustom = e.target.value; };
+
+  const draftUnitEl = document.getElementById('draftUnit');
+  if (draftUnitEl) draftUnitEl.onchange = e => { state.draftUnit = e.target.value; };
+
+  const draftQtyEl = document.getElementById('draftQty');
+  if (draftQtyEl) draftQtyEl.oninput = e => { state.draftQty = Math.max(1, parseInt(e.target.value, 10) || 1); };
+
+  const productSearchEl = document.getElementById('productSearch');
+  if (productSearchEl) productSearchEl.oninput = e => {
+    state.productSearch = e.target.value;
+    // IMPORTANT: do not replace #app while typing. This was causing Android keyboard
+    // focus loss after every character. Update only the result list.
+    const box = document.getElementById('productResults');
+    if (box) {
+      const q = state.productSearch.trim().toLowerCase();
+      const filtered = allProducts().filter(p => !q || p.name.toLowerCase().includes(q)).slice(0,30);
+      box.innerHTML = filtered.length ? filtered.map(p => `
+        <button type="button" class="product-result ${p.name === state.draftProduct ? 'selected' : ''}"
+          data-action="pick-product" data-product="${escapeAttr(p.name)}">
+          <span>${escapeHtml(p.name)}</span><small>${p.sheetsPerBox ? p.sheetsPerBox + ' pcs/box' : 'Custom unit'}</small>
+        </button>`).join('') : '<div class="empty-items">No product found.</div>';
+    }
+  };
+
+  const ownerSearchEl = document.getElementById('ownerSearch');
+  if (ownerSearchEl) ownerSearchEl.oninput = e => { state.ownerSearch = e.target.value; render(); };
+
+  const stockSearchEl = document.getElementById('stockSearch');
+  if (stockSearchEl) stockSearchEl.oninput = e => {
+    state.stockSearch = e.target.value;
+    const rows = document.querySelectorAll('.stock-row');
+    const q = state.stockSearch.trim().toLowerCase();
+    rows.forEach(row => row.style.display = (!q || row.innerText.toLowerCase().includes(q)) ? '' : 'none');
+  };
+
+  const newTeamNameEl = document.getElementById('newTeamName');
+  if (newTeamNameEl) newTeamNameEl.oninput = e => { state.newTeamName = e.target.value; };
+
+  const payAmtEl = document.getElementById('paymentDraftAmount');
+  if (payAmtEl) payAmtEl.oninput = e => { state.paymentDraftAmount = e.target.value; };
+
+  const payModeEl = document.getElementById('paymentDraftMode');
+  if (payModeEl) payModeEl.onchange = e => { state.paymentDraftMode = e.target.value; };
+
+  const payNoteEl = document.getElementById('paymentDraftNote');
+  if (payNoteEl) payNoteEl.oninput = e => { state.paymentDraftNote = e.target.value; };
+
+  // New product form
+  const npn = document.getElementById('newProductName');
+  const nps = document.getElementById('newProductSheets');
+  const npp = document.getElementById('newProductPurchase');
+  const npsell = document.getElementById('newProductSelling');
+  if (npn) npn.oninput = e => state.productDraft.name = e.target.value;
+  if (nps) nps.oninput = e => state.productDraft.sheetsPerBox = e.target.value;
+  if (npp) npp.oninput = e => state.productDraft.purchasePrice = e.target.value;
+  if (npsell) npsell.oninput = e => state.productDraft.sellingPrice = e.target.value;
+
+  // Price adjustment binding
+  document.querySelectorAll('[data-action="set-price"]').forEach(input => {
+    input.onchange = async (e) => {
+      const pname=e.target.getAttribute('data-product'), val=e.target.value;
+      state.prices[pname]=val; await savePricesToCloud(state.prices);
+      showToast(`Updated selling price for ${pname}`);
+    };
+  });
+  document.querySelectorAll('[data-action="set-purchase-price"]').forEach(input => {
+    input.onchange = async (e) => {
+      const pname=e.target.getAttribute('data-product'), val=e.target.value;
+      state.purchasePrices[pname]=val; await savePurchasePricesToCloud(state.purchasePrices);
+      showToast(`Updated purchase price for ${pname}`);
+    };
+  });
+
+  // Review panel quantities
+  document.querySelectorAll('[data-action="review-qty"]').forEach(input => {
+    input.oninput = (e) => {
+      const idx = parseInt(e.target.getAttribute('data-index'), 10);
+      if (state.pdfReview && state.pdfReview[idx]) {
+        state.pdfReview[idx].boxQty = parseInt(e.target.value, 10) || 0;
+      }
+    };
+  });
+  document.querySelectorAll('[data-action="review-loose"]').forEach(input => {
+    input.oninput = (e) => {
+      const idx = parseInt(e.target.getAttribute('data-index'), 10);
+      if (state.pdfReview && state.pdfReview[idx]) {
+        state.pdfReview[idx].looseQty = parseInt(e.target.value, 10) || 0;
+      }
+    };
+  });
+
+  // Photo / File Upload Handlers
+  const handlePhotoUpload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    for (const f of files) {
+      try {
+        const resized = await resizeImage(f, 800, 0.7);
+        state.photos.push(resized);
+      } catch(err){}
+    }
+    render();
+  };
+
+  const camInput = document.getElementById('cameraInput');
+  if (camInput) camInput.onchange = handlePhotoUpload;
+
+  const galInput = document.getElementById('galleryInput');
+  if (galInput) galInput.onchange = handlePhotoUpload;
+
+  const pdfInput = document.getElementById('pdfInput');
+  if (pdfInput) pdfInput.onchange = e => {
+    if (e.target.files && e.target.files[0]) parseVendorPdf(e.target.files[0]);
+  };
+
+  // Main Click Handler
+  app.onclick = async e => {
+    const target = e.target.closest('[data-action]');
+    if (!target) return;
+    const action = target.getAttribute('data-action');
+
+    if (action === 'go-home') { state.screen = 'home'; render(); }
+    else if (action === 'go-sales') { state.screen = 'sales'; render(); }
+    else if (action === 'go-owner') { state.screen = 'owner'; render(); }
+    else if (action === 'go-stock') { state.screen = 'stock'; render(); }
+    else if (action === 'go-purchases') { state.screen = 'purchases'; render(); }
+    else if (action === 'go-payments') { state.screen = 'payments'; render(); }
+    else if (action === 'go-team') { state.screen = 'team'; render(); }
+    else if (action === 'go-analysis') { state.screen = 'analysis'; render(); }
+    else if (action === 'pick-name') { state.salesperson = target.getAttribute('data-name'); render(); }
+    else if (action === 'pick-product') {
+      state.draftProduct = target.getAttribute('data-product');
+      state.productSearch = '';
+      render();
+      setTimeout(() => document.getElementById('productSearch')?.focus(), 0);
+    }
+    else if (action === 'get-location') { getLocation(); }
+    else if (action === 'qty-minus') { state.draftQty = Math.max(1, state.draftQty - 1); render(); }
+    else if (action === 'qty-plus') { state.draftQty += 1; render(); }
+    else if (action === 'add-item') { addItem(); }
+    else if (action === 'clear-draft') {
+      state.shop = ''; state.items = []; state.notes = ''; state.photos = [];
+      state.lat = null; state.lng = null; state.locText = '';
+      showToast("Form cleared for testing!");
+      render();
+    }
+    else if (action === 'remove-item') {
+      const idx = parseInt(target.getAttribute('data-index'), 10);
+      state.items.splice(idx, 1); render();
+    }
+    else if (action === 'remove-photo') {
+      const idx = parseInt(target.getAttribute('data-index'), 10);
+      state.photos.splice(idx, 1); render();
+    }
+    else if (action === 'submit-order') { submitOrder(); }
+    else if (action === 'new-order') {
+      state.items = []; state.shop = ''; state.notes = ''; state.photos = [];
+      state.lat = null; state.lng = null; state.locText = '';
+      state.screen = 'sales'; render();
+    }
+    else if (action === 'filter') { state.ownerFilter = target.getAttribute('data-filter'); render(); }
+    else if (action === 'toggle-status') {
+      const id = target.getAttribute('data-id');
+      const order = state.ownerOrders.find(o => o.id === id);
+      if (order) {
+        const nextStatus = order.status === 'done' ? 'pending' : 'done';
+        await updateOrderStatusCloud(id, nextStatus);
+        showToast(`Order marked as ${nextStatus === 'done' ? 'Delivered' : 'Pending'}`);
+      }
+    }
+    else if (action === 'delete-order') {
+      const id = target.getAttribute('data-id');
+      if (confirm("Are you sure you want to clear/delete this test order?")) {
+        await deleteOrderCloud(id);
+        showToast("Test order cleared!");
+      }
+    }
+    else if (action === 'export-pdf') { exportSalesPdf(); }
+    else if (action === 'add-product') {
+      const d=state.productDraft;
+      const name=(d.name||'').trim(), sheets=parseInt(d.sheetsPerBox,10);
+      const purchase=parseFloat(d.purchasePrice)||0, selling=parseFloat(d.sellingPrice)||0;
+      if(!name || !sheets || sheets<1){ showToast('Enter product name and pieces per box.'); return; }
+      if(findProduct(name)){ showToast('That product already exists.'); return; }
+      const custom={name,sheetsPerBox:sheets,costPrice:purchase,sellingPrice:selling};
+      PRODUCTS.splice(PRODUCTS.length-1,0,custom);
+      state.prices[name]=selling; state.purchasePrices[name]=purchase;
+      await saveCatalogToCloud(PRODUCTS);
+      await savePricesToCloud(state.prices);
+      await savePurchasePricesToCloud(state.purchasePrices);
+      state.productDraft={name:'',sheetsPerBox:'',purchasePrice:'',sellingPrice:''};
+      showToast(`${name} added to cloud inventory.`);
+      render();
+    }
+    else if (action === 'clear-product-form') {
+      state.productDraft={name:'',sheetsPerBox:'',purchasePrice:'',sellingPrice:''}; render();
+    }
+    else if (action === 'stock-plus' || action === 'stock-minus') {
+      const pname = target.getAttribute('data-product');
+      const product = findProduct(pname);
+      if (!product || !product.sheetsPerBox) return;
+      const delta = (action === 'stock-plus' ? 1 : -1) * product.sheetsPerBox;
+      state.stock[pname] = Math.max(0, (state.stock[pname] || 0) + delta);
+      await saveStockToCloud(state.stock);
+      render();
+    }
+    else if (action === 'pkt-plus' || action === 'pkt-minus') {
+      const pname = target.getAttribute('data-product');
+      const product = findProduct(pname);
+      if (!product) return;
+      const delta = (action === 'pkt-plus' ? 1 : -1);
+      state.stock[pname] = Math.max(0, (state.stock[pname] || 0) + delta);
+      await saveStockToCloud(state.stock);
+      render();
+    }
+    else if (action === 'apply-pdf-review') { applyPdfReview(); }
+    else if (action === 'remove-pdf-row') {
+      const idx=parseInt(target.getAttribute('data-index'),10);
+      if(state.pdfReview) state.pdfReview.splice(idx,1);
+      render();
+    }
+    else if (action === 'cancel-pdf-review') { state.pdfReview = null; state.pdfMeta = null; render(); }
+    else if (action === 'delete-purchase') { await deletePurchaseAndReverse(target.getAttribute('data-id')); }
+    else if (action === 'open-pay-modal') {
+      state.paymentModalShop = target.getAttribute('data-shop');
+      render();
+    }
+    else if (action === 'close-pay-modal') { state.paymentModalShop = null; render(); }
+    else if (action === 'save-payment') { savePaymentEntry(); }
+    else if (action === 'toggle-expand-shop') {
+      const shop = target.getAttribute('data-shop');
+      state.expandedShop = state.expandedShop === shop ? null : shop;
+      render();
+    }
+    else if (action === 'copy-whatsapp') {
+      const shop = target.getAttribute('data-shop');
+      const due = target.getAttribute('data-due');
+      copyWhatsAppStatement(shop, due);
+    }
+    else if (action === 'add-team') {
+      const name = (state.newTeamName || '').trim();
+      if (name && !state.team.includes(name)) {
+        state.team.push(name);
+        state.newTeamName = '';
+        await saveTeamToCloud(state.team);
+        showToast(`Added ${name} to Sales Reps`);
+        render();
+      }
+    }
+    else if (action === 'remove-team') {
+      const name = target.getAttribute('data-name');
+      state.team = state.team.filter(n => n !== name);
+      if (state.salesperson === name) state.salesperson = '';
+      await saveTeamToCloud(state.team);
+      render();
+    }
+    else if (action === 'open-lightbox') {
+      state.activeLightboxImg = target.getAttribute('data-img');
+      render();
+    }
+    else if (action === 'close-lightbox') {
+      state.activeLightboxImg = null;
+      render();
+    }
+  };
+}
+
+window.onload = function() {
+  initCloudSync();
+  render();
+};
+</script>
+</body>
+</html>
